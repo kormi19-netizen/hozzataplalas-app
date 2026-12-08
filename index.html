@@ -1,0 +1,1316 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6efe6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kiskanál">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Hozzátáplálás-tervező</title>
+<style>
+:root{
+  --bg:#f6efe6; --card:#fffdf9; --ink:#2f2a26; --muted:#7a6f66; --line:#e7ddd1;
+  --accent:#d9774b; --accent-soft:#fbe5d8; --ok:#4f8a5b; --ok-soft:#e2f0e3;
+  --warn:#b7791f; --warn-soft:#fbefd6; --bad:#b94a48; --bad-soft:#f7dedd;
+  --later:#a99f95; --radius:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+.hidden{display:none!important}
+header.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 16px 8px;border-bottom:1px solid var(--line)}
+header.top h1{margin:0;font-size:1.25rem}
+header.top .sub{color:var(--muted);font-size:.9rem}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.78rem;font-weight:600;vertical-align:middle}
+.b-level{background:var(--accent-soft);color:#8a3f1d}
+.b-all{background:#efe4f6;color:#6b3f86}
+.b-later{background:#eee8e1;color:var(--muted)}
+.b-ok{background:var(--ok-soft);color:var(--ok)}
+.b-warn{background:var(--warn-soft);color:var(--warn)}
+.b-bad{background:var(--bad-soft);color:var(--bad)}
+main{padding:12px 12px calc(90px + env(safe-area-inset-bottom));max-width:760px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:12px}
+.card h2{margin:0 0 6px;font-size:1.05rem}
+.card h3{margin:12px 0 4px;font-size:.98rem}
+.muted{color:var(--muted)}
+.small{font-size:.85rem}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.stats{display:flex;gap:10px}
+.stat{flex:1;background:var(--bg);border-radius:10px;padding:8px 10px}
+.stat b{display:block;font-size:1.3rem}
+.notice{border-radius:10px;padding:10px 12px;margin-top:10px;font-size:.93rem}
+.notice.ok{background:var(--ok-soft)} .notice.warn{background:var(--warn-soft)} .notice.bad{background:var(--bad-soft)} .notice.info{background:var(--accent-soft)}
+input[type=search],input[type=text],input[type=date],select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff}
+textarea{min-height:70px;resize:vertical}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:none}
+.chip{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:.88rem;cursor:pointer}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.group{margin-bottom:12px}
+.group>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:10px 4px;font-weight:700}
+.group>summary::-webkit-details-marker{display:none}
+.group>summary .cnt{font-weight:500;color:var(--muted);font-size:.88rem}
+.list{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.item{display:flex;align-items:flex-start;gap:12px;padding:11px 12px;border-top:1px solid var(--line)}
+.item:first-child{border-top:0}
+.item.later .name{color:var(--later)}
+.check{flex:none;width:28px;height:28px;border-radius:8px;border:2px solid #c9bcae;background:#fff;display:grid;place-items:center;cursor:pointer;margin-top:1px}
+.check svg{width:18px;height:18px;opacity:0}
+.item.done .check{background:var(--ok);border-color:var(--ok)}
+.item.done .check svg{opacity:1}
+.item.reaction .check{background:var(--bad);border-color:var(--bad)}
+.item.reaction .check svg{opacity:1}
+.body{flex:1;min-width:0;cursor:pointer}
+.name{font-weight:600}
+.meta{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:3px;align-items:center}
+.note{font-size:.84rem;color:var(--muted);margin-top:3px}
+.tag{font-size:.74rem;padding:1px 7px;border-radius:999px;background:#f3ece4;color:#6d6158}
+.tag.al{background:#fde2cf;color:#9a4a1c}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{flex:1;border:0;background:none;padding:9px 2px 8px;font-size:.74rem;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+nav.tabs button .ic{font-size:1.25rem;line-height:1}
+nav.tabs button.on{color:var(--accent);font-weight:700}
+.btn{border:0;border-radius:10px;padding:11px 16px;background:var(--accent);color:#fff;font-weight:600;cursor:pointer}
+.btn.sec{background:#efe6dc;color:var(--ink)}
+.btn.danger{background:var(--bad-soft);color:var(--bad)}
+.btn.full{width:100%}
+label.f{display:block;margin:10px 0 4px;font-weight:600;font-size:.92rem}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{flex:1;border:0;background:#fff;padding:9px 4px;cursor:pointer;font-size:.9rem}
+.seg button.on{background:var(--ink);color:#fff}
+dialog{border:0;border-radius:18px 18px 0 0;padding:0;width:100%;max-width:640px;margin:auto auto 0;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(40,30,20,.45)}
+dialog .in{padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+dialog h2{margin:0 0 4px}
+.al-row{display:flex;gap:10px;align-items:flex-start;padding:11px 12px;border-top:1px solid var(--line)}
+.al-row:first-child{border-top:0}
+.dot{flex:none;width:12px;height:12px;border-radius:50%;margin-top:6px;background:#d6cabd}
+.dot.ok{background:var(--ok)} .dot.now{background:var(--warn)} .dot.bad{background:var(--bad)}
+.onb{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.onb .card{max-width:420px;width:100%;padding:22px}
+.onb h1{margin:0 0 6px;font-size:1.5rem}
+ul.tight{margin:6px 0;padding-left:20px} ul.tight li{margin:3px 0}
+.saved{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(72px + env(safe-area-inset-bottom));background:var(--ink);color:#fff;font-size:.78rem;padding:4px 10px;border-radius:999px;opacity:0;transition:opacity .3s;z-index:20;pointer-events:none}
+.saved.show{opacity:.85}
+.week-nav{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-bottom:10px}
+.week-nav .t{font-weight:700;text-align:center;flex:1}
+.iconbtn{border:1px solid var(--line);background:#fff;border-radius:10px;width:42px;height:40px;cursor:pointer;font-size:1.1rem}
+.days{display:grid;gap:10px}
+.day{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.day.today{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.day.past{opacity:.6}
+.day-h{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#f8f2ea;font-weight:700}
+.day-h .d{font-weight:500;color:var(--muted);font-size:.88rem}
+.meal{padding:8px 12px;border-top:1px solid var(--line);cursor:pointer}
+.meal:first-of-type{border-top:0}
+.meal-n{font-size:.8rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em;display:flex;justify-content:space-between;flex-wrap:wrap;gap:0 8px}
+.meal-n .hint{text-transform:none;letter-spacing:0;font-weight:600;color:var(--accent)}
+.ings{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+.ing{font-size:.86rem;padding:3px 9px;border-radius:999px;background:#f3ece4}
+.ing.new{background:var(--accent);color:#fff;font-weight:600}
+.ing.allergen{background:var(--bad);color:#fff;font-weight:600}
+.ing.al{box-shadow:inset 0 0 0 1.5px #e9a27c}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:.8rem;color:var(--muted);margin:4px 0 10px}
+.legend span{display:inline-flex;align-items:center;gap:4px}
+.sw{width:12px;height:12px;border-radius:4px;display:inline-block}
+.toggle{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0}
+.toggle input{width:22px;height:22px;flex:none;accent-color:var(--accent)}
+.edit-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.edit-row:first-child{border-top:0}
+.edit-row .n{flex:1}
+.rec{border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin-top:6px;display:flex;gap:8px;align-items:center}
+.rec .n{flex:1} .rec .n b{display:block;font-size:.95rem}
+.rec.near{background:#faf7f3}
+.meal-r{font-size:.84rem;margin-top:4px;color:#7a4a2e;font-weight:600}
+.fq{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.fq:first-child{border-top:0}
+.fq .n{flex:1} .fq .v{min-width:56px;text-align:center;font-weight:700}
+.fq .v.set{color:var(--accent)}
+.mini{border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 9px;cursor:pointer;font-size:.85rem}
+@media (min-width:1000px){ .days.wide{grid-template-columns:repeat(7,1fr)} main.wide{max-width:1400px} }
+@media (min-width:700px){ main{padding-top:18px} }
+@media print{ header.top,.week-nav .iconbtn,#planSettings,#weekOpts,.no-print{display:none!important} .day{break-inside:avoid} .day.past{opacity:1} }
+@media print{ nav.tabs,.chips,input[type=search]{display:none} }
+</style>
+</head>
+<body>
+
+<!-- Első indítás: profil -->
+<section id="onboarding" class="onb hidden">
+  <form class="card" id="onbForm">
+    <h1>Szia! 👋</h1>
+    <p class="muted">Ez az app segít követni a kislányod hozzátáplálását. Először add meg az adatait, ebből számolja az app az életkort és azt, hogy mi vezethető be.</p>
+    <label class="f" for="onbName">A baba neve</label>
+    <input type="text" id="onbName" required autocomplete="off" placeholder="pl. Lili">
+    <label class="f" for="onbBirth">Születési dátum</label>
+    <input type="date" id="onbBirth" required>
+    <p class="small muted" style="margin-top:14px">Minden adat csak ezen a készüléken tárolódik, és minden változtatás azonnal mentődik. Internet nem kell hozzá.</p>
+    <button class="btn full" type="submit" style="margin-top:6px">Kezdjük!</button>
+  </form>
+</section>
+
+<div id="app" class="hidden">
+  <header class="top">
+    <div class="row" style="justify-content:space-between">
+      <h1 id="hName"></h1>
+      <span id="hLevel" class="badge b-level"></span>
+    </div>
+    <div class="sub" id="hAge"></div>
+  </header>
+
+  <main>
+    <!-- ALAPANYAGOK -->
+    <section id="v-foods">
+      <div class="card" id="summary"></div>
+      <input type="search" id="q" placeholder="Keresés az alapanyagok között…">
+      <div class="chips" id="filters"></div>
+      <div id="foodGroups"></div>
+      <button class="btn sec full" id="addFoodBtn" style="margin-top:4px">+ Saját alapanyag hozzáadása</button>
+    </section>
+
+    <!-- HETI TERV -->
+    <section id="v-plan" class="hidden">
+      <div class="week-nav">
+        <button class="iconbtn" id="wPrev" aria-label="Előző hét">‹</button>
+        <div class="t"><div id="wTitle"></div><button class="mini no-print" id="wToday" style="margin-top:4px">Ugrás erre a hétre</button></div>
+        <button class="iconbtn" id="wNext" aria-label="Következő hét">›</button>
+      </div>
+      <details class="card" id="planSettings">
+        <summary style="cursor:pointer;font-weight:700">⚙️ Tervezési beállítások</summary>
+        <label class="f">Étkezések száma naponta <span class="muted small" id="mealsHint"></span></label>
+        <div class="seg" id="mealsSeg"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button></div>
+        <p class="small muted" id="mealsNames" style="margin:6px 0 0"></p>
+        <label class="f">Alapanyagok száma étkezésenként</label>
+        <div class="seg" id="perMealSeg"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button></div>
+        <p class="small muted" style="margin:6px 0 0">Ha még kevés alapanyag van bevezetve, az app ennél kevesebbet tesz be. Az első 1–2 hétben a források szerint egy étel egyféle alapanyagból álljon.</p>
+        <label class="f" for="maxWeek">Ugyanaz az alapanyag legfeljebb hányszor egy héten</label>
+        <select id="maxWeek"><option value="0">Nincs korlát</option><option value="3">3×</option><option value="5">5×</option><option value="7">7×</option><option value="10">10×</option></select>
+        <p class="small muted" style="margin:6px 0 0">Az egyes alapanyagokat a terv alatti „Alapanyagok ezen a héten” listában külön is szabályozhatod.</p>
+        <label class="toggle"><span>Új (nem allergén) alapanyag is csak hétköznap</span><input type="checkbox" id="newWeekdays"></label>
+        <p class="small muted" style="margin:0">Allergént az app mindig csak hétköznap, a nap első felében (reggeli vagy tízórai) tervez, hogy szükség esetén elérhető legyen az orvos.</p>
+      </details>
+      <div class="card" id="weekOpts">
+        <h2>Ezen a héten</h2>
+        <label class="toggle"><span>Új alapanyagok bevezetése</span><input type="checkbox" id="woNew"></label>
+        <label class="toggle"><span>Allergén bevezetése</span><input type="checkbox" id="woAl"></label>
+        <div id="woAlBox">
+          <div class="row" style="gap:8px;flex-wrap:nowrap">
+            <select id="woAlKey" style="flex:2"></select>
+            <select id="woAlCount" style="flex:1"><option value="1">1 db</option><option value="2">2 db</option></select>
+          </div>
+        </div>
+        <div id="planMsgs"></div>
+        <button class="btn full" id="genBtn" style="margin-top:10px">Hét megtervezése</button>
+      </div>
+      <div class="legend"><span><i class="sw" style="background:var(--accent)"></i>új alapanyag</span><span><i class="sw" style="background:var(--bad)"></i>allergén bevezetése</span><span><i class="sw" style="background:#f3ece4;box-shadow:inset 0 0 0 1.5px #e9a27c"></i>már bevezetett allergén</span></div>
+      <div class="days" id="days"></div>
+      <details class="card" id="freqCard" style="margin-top:12px">
+        <summary style="cursor:pointer;font-weight:700">🧺 Alapanyagok ezen a héten <span class="muted small" id="freqSum"></span></summary>
+        <p class="small muted" style="margin:6px 0 8px">Hányszor szerepel az alapanyag a heti tervben. A − és + gombokkal megadhatod, hányszor legyen (0 = ezen a héten ne), majd nyomd meg az Újratervezést. Bevásárlólistának is jó.</p>
+        <div id="freqList"></div>
+        <button class="btn full hidden" id="freqRegen" style="margin-top:10px">Újratervezés ezekkel a számokkal</button>
+      </details>
+      <div class="row no-print" style="margin-top:12px"><button class="btn sec" onclick="print()">Nyomtatás</button></div>
+    </section>
+
+    <!-- ALLERGÉNEK -->
+    <section id="v-allergens" class="hidden">
+      <div class="card">
+        <h2>Allergének</h2>
+        <p class="small muted" style="margin:0">A gyakori táplálékallergéneket egészséges babánál 1 éves kor előtt érdemes bevezetni, kis mennyiségben, és ne ezek legyenek az első ételek. Bevezetettnek akkor számít egy allergén, ha a baba a szájába vette (anyatejjel vagy üveges bébiétellel nem). Ekcéma, tojásallergia vagy családi allergia esetén előbb beszéljetek a gyermekorvossal.</p>
+      </div>
+      <div class="list" id="alList"></div>
+      <div class="card" style="margin-top:12px">
+        <h2>Reakciók</h2>
+        <p class="small" style="margin:0 0 6px"><b>Enyhe:</b> néhány új kiütés vagy csalánkiütés a száj körül, az arcon.</p>
+        <p class="small" style="margin:0 0 6px"><b>Súlyos:</b> ajak-, arc- vagy nyelvduzzanat, hányás, testszerte csalánkiütés, légzési nehézség, zihálás, ismétlődő köhögés, elkékülés vagy sápadtság, hirtelen bágyadtság.</p>
+        <div class="notice bad small">Súlyos tünet vagy bizonytalanság esetén azonnal hívj orvosi segítséget (112)! Bármilyen reakciót beszélj meg a gyermekorvossal.</div>
+      </div>
+    </section>
+
+    <!-- TUDNIVALÓK -->
+    <section id="v-info" class="hidden"></section>
+
+    <!-- PROFIL -->
+    <section id="v-profile" class="hidden">
+      <div class="card">
+        <h2>Profil</h2>
+        <label class="f" for="pName">Név</label>
+        <input type="text" id="pName" autocomplete="off">
+        <label class="f" for="pBirth">Születési dátum</label>
+        <input type="date" id="pBirth">
+      </div>
+      <div class="card">
+        <h2>Várakozás két új alapanyag között</h2>
+        <p class="small muted" style="margin:0 0 8px">Az „Anya, kérek még!” 3 napot, a Kiskanál Kisokos 4 napot javasol. Így esetleges reakciónál tudni fogod, melyik alapanyag okozta.</p>
+        <div class="seg" id="waitSeg">
+          <button data-v="2">2 nap</button><button data-v="3">3 nap</button><button data-v="4">4 nap</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Biztonsági mentés</h2>
+        <p class="small muted" style="margin:0 0 10px">Az app automatikusan ment a készülékre. Ha telefont cseréltek, vagy a másik készülékre is át akarjátok vinni az adatokat, mentsd ki fájlba, és ott töltsd vissza.</p>
+        <div class="row">
+          <button class="btn sec" id="exportBtn">Mentés fájlba</button>
+          <button class="btn sec" id="importBtn">Visszatöltés fájlból</button>
+          <input type="file" id="importFile" accept="application/json,.json" class="hidden">
+        </div>
+        <p class="small muted" id="lastSaved" style="margin:10px 0 0"></p>
+      </div>
+      <div class="card">
+        <h2>Források</h2>
+        <ul class="tight small">
+          <li>Kiskanál Kommandó: Hozzátáplálási Kisokos (Lukasz Rebeka dietetikus; HGYE és MGYK ajánlásával)</li>
+          <li>Ambrus Éva: Anya, kérek még! – Hozzátáplálás egyszerűen (BOOOK, 2019)</li>
+        </ul>
+        <p class="small muted" style="margin:6px 0 0">Az app általános ajánlásokat foglal össze, nem helyettesíti a gyermekorvos, a védőnő vagy a dietetikus tanácsát.</p>
+      </div>
+      <div class="card">
+        <button class="btn danger full" id="resetBtn">Minden adat törlése</button>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabs" id="tabs">
+    <button data-v="foods" class="on"><span class="ic">🥄</span>Alapanyagok</button>
+    <button data-v="plan"><span class="ic">📅</span>Heti terv</button>
+    <button data-v="allergens"><span class="ic">⚠️</span>Allergének</button>
+    <button data-v="info"><span class="ic">📖</span>Tudnivalók</button>
+    <button data-v="profile"><span class="ic">👶</span>Profil</button>
+  </nav>
+</div>
+
+<!-- Alapanyag részletei -->
+<dialog id="foodDlg"><form method="dialog" class="in" id="foodForm">
+  <h2 id="fdName"></h2>
+  <div class="meta" id="fdMeta"></div>
+  <div class="note" id="fdNote" style="margin-top:8px"></div>
+  <div id="fdIntro">
+    <label class="f">Bevezetve</label>
+    <div class="seg" id="fdState"><button type="button" data-v="no">Még nem</button><button type="button" data-v="yes">Igen</button></div>
+    <div id="fdDetails">
+      <label class="f" for="fdDate">Első alkalom dátuma</label>
+      <input type="date" id="fdDate">
+      <label class="f">Reakció</label>
+      <div class="seg" id="fdReact"><button type="button" data-v="none">Nem volt</button><button type="button" data-v="mild">Enyhe</button><button type="button" data-v="severe">Súlyos</button></div>
+      <label class="f" for="fdText">Megjegyzés</label>
+      <textarea id="fdText" placeholder="pl. ízlett neki, kicsit kiköpte, kiütés az állán…"></textarea>
+    </div>
+  </div>
+  <div class="row" style="margin-top:14px;justify-content:space-between">
+    <button type="button" class="btn danger hidden" id="fdDelete">Törlés</button>
+    <button class="btn" value="close" style="margin-left:auto">Kész</button>
+  </div>
+</form></dialog>
+
+<!-- Saját alapanyag -->
+<dialog id="addDlg"><form method="dialog" class="in" id="addForm">
+  <h2>Saját alapanyag</h2>
+  <label class="f" for="aName">Név</label>
+  <input type="text" id="aName" autocomplete="off">
+  <label class="f" for="aCat">Kategória</label>
+  <select id="aCat"></select>
+  <label class="f" for="aMonth">Hány hónapos kortól?</label>
+  <select id="aMonth"></select>
+  <label class="f" for="aAl">Allergén</label>
+  <select id="aAl"><option value="">nincs</option></select>
+  <div class="row" style="margin-top:14px;justify-content:flex-end">
+    <button class="btn sec" value="cancel" type="button" id="aCancel">Mégse</button>
+    <button class="btn" value="ok" id="aOk">Hozzáadás</button>
+  </div>
+</form></dialog>
+
+<dialog id="mealDlg"><form method="dialog" class="in">
+  <h2 id="mdTitle"></h2>
+  <div class="small muted" id="mdSub"></div>
+  <div id="mdItems" style="margin-top:10px"></div>
+  <div id="mdRecipes"></div>
+  <label class="f" for="mdAdd">Alapanyag hozzáadása</label>
+  <select id="mdAdd"></select>
+  <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn" value="close">Kész</button></div>
+</form></dialog>
+
+<div class="saved" id="savedPill">Mentve ✓</div>
+
+<script>
+"use strict";
+/* ---------- Adatok a két forrás alapján ---------- */
+const CATS = {
+  gyumolcs:"Gyümölcs", zoldseg:"Zöldség, hüvelyes", gabona:"Gabona", hus:"Hús, húspótló",
+  hal:"Hal, tenger gyümölcsei", tej:"Tejtermék", tojas:"Tojás", mag:"Olajos mag, magkrém",
+  zsir:"Olaj, zsiradék", fuszer:"Fűszer, zöldfűszer", egyeb:"Egyéb"
+};
+const ALLERGENS = {
+  tojas:{n:"Tojás", m:6, tip:"Jól átfőzve/átsütve, eleinte egy mokkáskanálnyit az ételbe keverve. Nyers vagy lágy tojás nem adható."},
+  tej:{n:"Tejfehérje (tehéntej)", m:6, tip:"Joghurt, túró, sajt kis mennyiségben. Tehéntej önálló italként csak 1 éves kortól (ételben kis mennyiségben 10–11 hónaposan már kaphat)."},
+  foldimogyoro:{n:"Földimogyoró", m:6, tip:"Csak krémként, hígítva, a már ismert pürébe keverve. Első adag kanálhegynyi, utána 10 perc várakozás. Egész vagy tört mogyoró 5 éves korig nem adható."},
+  gluten:{n:"Glutén (búza, árpa, rozs)", m:6, tip:"1 éves kor előtt be kell vezetni. Az első hetekben kis adag (pl. max. fél babakeksz vagy 1 mokkáskanál liszt főzve az ételben), hetente 2–3 alkalommal."},
+  hal:{n:"Hal", m:6, tip:"Szálkátlanul, frissen, jól átsütve/főzve, heti 2 alkalommal. Kerülendő: nagyszemű tonhal, kardhal, királymakréla, cápa, cserepeshal."},
+  szoja:{n:"Szója", m:6, tip:"Csecsemőknek gyártott szójatermék vagy tofu formájában."},
+  szezam:{n:"Szezám", m:6, tip:"Krémként (tahini), kis mennyiségben ételbe keverve. A források nem adnak rá külön életkort, de mint minden allergént, 1 éves kor előtt érdemes bevezetni."},
+  zeller:{n:"Zeller", m:9, tip:"Főzve, más zöldséggel keverve."},
+  diofelek:{n:"Diófélék", m:11, tip:"Dió, mandula, kesudió, pisztácia, pekándió csak finomra őrölve vagy krémként. Egészben vagy darabolva 5 éves korig nem."},
+  rakfelek:{n:"Rákfélék, tenger gyümölcsei", m:12, tip:"A két forrás nem ad rá konkrét bevezetési életkort. Bevezetés előtt érdemes a gyermekorvossal egyeztetni."}
+};
+// [id, név, kategória, hónaptól, allergének, megjegyzés]
+const FOODS_RAW = [
+  // 1. szint (6 hó)
+  ["alma","Alma","gyumolcs",6,[],"Főzve/párolva püré. Nyersen csak reszelve."],
+  ["oszibarack","Őszibarack","gyumolcs",6,[],""],
+  ["avokado","Avokádó","gyumolcs",6,[],"Nyersen, pépesítve."],
+  ["banan","Banán","gyumolcs",6,[],"Nyersen, pépesítve. Hámozás előtt mosd meg."],
+  ["mango","Mangó","gyumolcs",6,[],""],
+  ["korte","Körte","gyumolcs",6,[],""],
+  ["sutotok","Sütőtök","zoldseg",6,[],"Gyakori, kíméletes első étel."],
+  ["edesburgonya","Édesburgonya","zoldseg",6,[],""],
+  ["burgonya","Burgonya","zoldseg",6,[],""],
+  ["zab","Zab","gabona",6,[],"Elvileg gluténmentes, de szennyeződhet búzával, ezért nem számít gluténmentesnek (kivéve, ha a címkén szerepel)."],
+  ["rizs","Rizs","gabona",6,[],""],
+  ["barnarizs","Barna rizs","gabona",6,[],""],
+  ["gabonakasa","Vassal dúsított gabonakása","gabona",6,[],"Csecsemőknek gyártott termék. A vasban gazdag ételeket érdemes minél korábban elkezdeni."],
+  ["buza","Búza (búzadara, liszt)","gabona",6,["gluten"],"Az első hetekben csak kis adag: 1 mokkáskanál liszt az ételbe főzve."],
+  ["babakeksz","Babakeksz","gabona",6,["gluten"],"Az első hetekben max. fél keksz pépesítve, hetente 2–3×."],
+  ["csirke","Csirkehús","hus",6,[],"Fiatal állat húsa. Kezdetben 1–2 evőkanál naponta egyszer."],
+  ["pulyka","Pulykahús","hus",6,[],""],
+  ["sertes","Sertéshús","hus",6,[],""],
+  ["marha","Marhahús","hus",6,[],""],
+  ["nyul","Nyúlhús","hus",6,[],""],
+  ["maj","Máj","hus",6,[],"Legfeljebb 1 evőkanál hetente."],
+  ["tofu","Tofu, csecsemőknek gyártott szójatermék","hus",6,["szoja"],""],
+  ["lazac","Lazac","hal",6,["hal"],"Szálkátlanul, frissen."],
+  ["pisztrang","Pisztráng","hal",6,["hal"],"Szálkátlanul, frissen."],
+  ["tokehal","Tőkehal","hal",6,["hal"],"Szálkátlanul, frissen."],
+  ["hekk","Hekk","hal",6,["hal"],""],
+  ["fogas","Fogas, süllő","hal",6,["hal"],""],
+  ["harcsa","Harcsa","hal",6,["hal"],""],
+  ["busa","Busa","hal",6,["hal"],""],
+  ["lepenyhal","Lepényhal","hal",6,["hal"],""],
+  ["tonhal","Csíkoshasú tonhal","hal",6,["hal"],"Csak csíkoshasú! A nagyszemű tonhal kerülendő."],
+  ["joghurt","Natúr joghurt","tej",6,["tej"],"Zsírdús, nem light. Friss gyümölccsel ízesítheted."],
+  ["kefir","Kefir","tej",6,["tej"],""],
+  ["gorogjoghurt","Görög joghurt","tej",6,["tej"],""],
+  ["turo","Túró","tej",6,["tej"],""],
+  ["ricotta","Ricotta, cottage cheese","tej",6,["tej"],""],
+  ["sajt","Pasztőrözött sajt (trappista, edámi, gouda, mild cheddar)","tej",6,["tej"],"Nem light. Penészes sajt nem adható."],
+  ["vaj","Vaj","tej",6,["tej"],""],
+  ["tojas","Tojás","tojas",6,["tojas"],"Teljesen átfőzve. Kezdetben heti 1–2 db (7–8 hó: 2–3, 9–10 hó: 3–4, 11–12 hó: napi 1)."],
+  ["foldimogyoro","Földimogyorókrém","mag",6,["foldimogyoro"],"8–10 szem összezúzva krémmé, 2 teáskanálnyi a már ismert pürébe keverve. Első adag kanálhegynyi, 10 perc várakozás. Ha rendben, később heti 2–3×."],
+  ["tahini","Szezámkrém (tahini)","mag",6,["szezam"],"Kis mennyiségben ételbe keverve."],
+  ["repceolaj","Repceolaj","zsir",6,[],"100 ml kész ételhez 1 kávéskanál olaj (repce, len vagy olíva)."],
+  ["olivaolaj","Olívaolaj","zsir",6,[],""],
+  ["lenmagolaj","Lenmagolaj","zsir",6,[],""],
+  ["napraforgoolaj","Napraforgóolaj","zsir",6,[],""],
+  ["vanilia","Vaníliarúd","fuszer",6,[],""],
+  // 2. szint (7–8 hó)
+  ["sargabarack","Sárgabarack","gyumolcs",7,[],""],
+  ["szilva","Szilva","gyumolcs",7,[],""],
+  ["gesztenye","Gesztenye (natúr)","gyumolcs",7,[],""],
+  ["fuge","Füge (friss)","gyumolcs",7,[],""],
+  ["papaja","Papaja","gyumolcs",7,[],""],
+  ["sargarepa","Sárgarépa","zoldseg",7,[],"Gyökérzöldség: a felső és alsó harmadát vágd le (nitrát). Nyersen csak reszelve."],
+  ["paszternak","Paszternák","zoldseg",7,[],"A felső és alsó harmadát vágd le."],
+  ["zoldborso","Zöldborsó (passzírozva)","zoldseg",7,[],"Egészben félrenyelésveszélyes."],
+  ["sargaborso","Sárgaborsó (passzírozva)","zoldseg",7,[],""],
+  ["csicseri","Csicseriborsó (passzírozva)","zoldseg",7,[],""],
+  ["cukkini","Cukkini, nyári tök","zoldseg",7,[],""],
+  ["salata","Jég-/fejes saláta (főtt)","zoldseg",7,[],"Leveles zöldség: nitrát miatt csak kis mennyiségben, keverve."],
+  ["kokuszolaj","Kókuszolaj","zsir",7,[],"Nem mindennapi használatra."],
+  ["petrezselyemgyoker","Petrezselyemgyökér","zoldseg",7,[],"A Kisokos nem sorolja be; a könyv receptjeiben szerepel. A felső és alsó harmadát vágd le."],
+  ["koles","Köles","gabona",7,[],"A Kisokos nem sorolja be; gluténmentes gabona."],
+  ["petrezselyem","Petrezselyemzöld","fuszer",7,[],""],
+  ["kapor","Kapor","fuszer",7,[],""],
+  ["fahej","Fahéj","fuszer",7,[],""],
+  // 3. szint (9–10 hó)
+  ["hajdina","Hajdina","gabona",9,[],""],
+  ["quinoa","Quinoa","gabona",9,[],""],
+  ["bulgur","Bulgur","gabona",9,["gluten"],""],
+  ["kuszkusz","Kuszkusz","gabona",9,["gluten"],""],
+  ["buzacsira","Búzacsíra","gabona",9,["gluten"],""],
+  ["kamut","Kamut","gabona",9,["gluten"],""],
+  ["afonya","Áfonya","gyumolcs",9,[],"Félbe/negyedelve vagy pépesítve (félrenyelés)."],
+  ["szolo","Szőlő","gyumolcs",9,[],"Csak negyedelve vagy hosszában félbevágva!"],
+  ["dinnye","Görög- és sárgadinnye","gyumolcs",9,[],""],
+  ["cseresznye","Cseresznye, meggy","gyumolcs",9,[],"Kimagozva, darabolva."],
+  ["licsi","Licsi","gyumolcs",9,[],"Csak érett, és ne üres gyomorra."],
+  ["kiwi","Kiwi","gyumolcs",9,[],""],
+  ["khaki","Khaki (datolyaszilva)","gyumolcs",9,[],""],
+  ["csillaggyumolcs","Csillaggyümölcs","gyumolcs",9,[],""],
+  ["kokusz","Kókusz (víz, tej, krém, reszelék)","gyumolcs",9,[],""],
+  ["sparga","Spárga","zoldseg",9,[],""],
+  ["uborka","Uborka","zoldseg",9,[],""],
+  ["lencse","Lencse","zoldseg",9,[],""],
+  ["hagyma","Hagyma (vörös-, póré-, fokhagyma)","zoldseg",9,[],""],
+  ["zoldbab","Zöldbab","zoldseg",9,[],""],
+  ["paprika","Paprika","zoldseg",9,[],""],
+  ["zeller","Zeller","zoldseg",9,["zeller"],""],
+  ["brokkoli","Brokkoli","zoldseg",9,[],""],
+  ["karfiol","Karfiol","zoldseg",9,[],""],
+  ["padlizsan","Padlizsán","zoldseg",9,[],""],
+  ["endivia","Endívia","zoldseg",9,[],""],
+  ["kelkaposzta","Kelkáposzta, káposzta","zoldseg",9,[],""],
+  ["feherrepa","Fehérrépa","zoldseg",9,[],""],
+  ["kelbimbo","Kelbimbó","zoldseg",9,[],""],
+  ["csicsoka","Csicsóka","zoldseg",9,[],""],
+  ["karalabe","Karalábé","zoldseg",9,[],"A Kisokos nem sorolja be; a könyv receptjei alapján 9 hónaptól."],
+  ["retek","Retek","zoldseg",9,[],"A Kisokos nem sorolja be; a könyv receptjei alapján 9 hónaptól."],
+  ["aszalt","Aszalt gyümölcs (beáztatva, pépesítve)","gyumolcs",9,[],"Egészben, darabosan félrenyelésveszélyes."],
+  ["bazsalikom","Bazsalikom, oregánó","fuszer",9,[],""],
+  ["rozmaring","Rozmaring, kakukkfű, tárkony","fuszer",9,[],""],
+  ["menta","Menta","fuszer",9,[],""],
+  ["metelohagyma","Metélőhagyma, lestyán","fuszer",9,[],""],
+  ["bors","Bors","fuszer",9,[],""],
+  ["gyomber","Gyömbér","fuszer",9,[],""],
+  ["citromhej","Citromhéj","fuszer",9,[],""],
+  ["szerecsendio","Szerecsendió, szegfűszeg, ánizs","fuszer",9,[],""],
+  ["curry","Curry","fuszer",9,[],""],
+  // 4. szint (11–12 hó)
+  ["kacsa","Kacsa, liba","hus",11,[],""],
+  ["citrus","Citrusfélék (narancs, mandarin, citrom)","gyumolcs",11,[],""],
+  ["ananasz","Ananász","gyumolcs",11,[],""],
+  ["voros_afonya","Vörösáfonya","gyumolcs",11,[],""],
+  ["eper","Eper","gyumolcs",11,[],"Darabolva."],
+  ["malna","Málna","gyumolcs",11,[],""],
+  ["nektarin","Nektarin","gyumolcs",11,[],""],
+  ["gomba","Gomba","zoldseg",11,[],""],
+  ["bab","Szárazbab (passzírozva)","zoldseg",10,[],"A könyv szerint 10–11 hónaptól."],
+  ["cekla","Cékla","zoldseg",11,[],"Magas nitráttartalom: 10–12 hónapos kor előtt kis mennyiségben se, utána is más alapanyaggal keverve."],
+  ["kukorica","Kukorica","zoldseg",11,[],""],
+  ["spenot","Spenót, mángold","zoldseg",11,[],"Leveles zöldség (nitrát): 10–12 hónapos kor előtt kerülendő, smoothie-ba se."],
+  ["paradicsom","Paradicsom","zoldseg",11,[],"Koktélparadicsom csak negyedelve."],
+  ["rebarbara","Rebarbara","zoldseg",11,[],"A levelét tilos adni!"],
+  ["kenyer","Kenyér, kifli","gabona",11,["gluten"],"Kb. fél szelet."],
+  ["teszta","Főtt tészta","gabona",11,["gluten"],"1–4 evőkanál."],
+  ["tehentej","Tehéntej","tej",11,["tej"],"Ételbe kis mennyiségben 10–11 hónaposan. Önálló italként csak 1 éves kortól, max. napi 500 ml."],
+  ["kecsketej","Kecsketej (forralva), kecske- és juhsajt","tej",11,["tej"],"Pasztőrözött sajt."],
+  ["tejszin","Tejszín","tej",11,["tej"],""],
+  ["tejfol","Tejföl","tej",11,["tej"],"1–3 évesen max. 10–20 g egyszerre."],
+  ["dio","Dió (őrölve)","mag",11,["diofelek"],"Csak finomra őrölve vagy krémként!"],
+  ["mandula","Mandula (őrölve, krém)","mag",11,["diofelek"],"Csak finomra őrölve vagy krémként!"],
+  ["kesudio","Kesudió (krém)","mag",11,["diofelek"],"Csak finomra őrölve vagy krémként!"],
+  ["pisztacia","Pisztácia, pekándió (őrölve)","mag",11,["diofelek"],"Csak finomra őrölve vagy krémként!"],
+  ["mak","Mák (őrölve)","mag",11,[],""],
+  // 5. szint (1 év felett)
+  ["mez","Méz","egyeb",12,[],"1 éves kor előtt TILOS (botulizmus veszélye)."],
+  ["so","Só","egyeb",12,[],"11–12 hónaposan max. napi 1 g, 1–3 évesen max. napi 2 g. Előtte ne sózz."],
+  ["garnela","Garnéla, rákfélék","hal",12,["rakfelek"],"A források nem adnak rá konkrét életkort, bevezetés előtt egyeztess a gyermekorvossal."]
+];
+const BASE_FOODS = FOODS_RAW.map(([id,name,cat,m,al,note])=>({id,name,cat,m,al,note}));
+
+const LEVELS = [
+  {lvl:0, from:0, label:"Még csak anyatej / tápszer", short:"0–5 hó"},
+  {lvl:1, from:6, label:"1. szint (kb. 6 hónapos)", short:"6 hó"},
+  {lvl:2, from:7, label:"2. szint (7–8 hónapos)", short:"7–8 hó"},
+  {lvl:3, from:9, label:"3. szint (9–10 hónapos)", short:"9–10 hó"},
+  {lvl:4, from:11, label:"4. szint (11–12 hónapos)", short:"11–12 hó"},
+  {lvl:5, from:12, label:"5. szint (1–3 éves)", short:"1–3 év"}
+];
+const STAGE = { // „Anya, kérek még!” + Kisokos: mennyiség, állag, gyakoriság
+  0:"Még nincs hozzátáplálás. A kezdés ideje általában 6 hónapos kor körül van (legkorábban a betöltött 17., legkésőbb a 26. héten), ha a baba érett rá.",
+  1:"Mennyiség: kezdetben 1–2 evőkanál. Állag: folyékony méz sűrűségű püré, anyatejjel/tápszerrel hígítva. Naponta 1 étkezés, lehetőleg tízóraira vagy ebédre. Az első 1–2 hétben egyféle alapanyag egy ételben.",
+  2:"Mennyiség: 3–5 evőkanál, vagy amennyivel jóllakik. Állag: kicsit darabosabb, nem teljesen homogén püré. Naponta 1–3 étkezés; új íz tízóraira, ismert étel uzsonnára.",
+  3:"Állag: részben villával törve, darált hús, puha, kézbe fogható falatok (pl. párolt répahasáb, banán). Naponta 2–4 étkezés, új íz továbbra is délelőtt.",
+  4:"Mennyiség: kb. 180–250 ml alkalmanként, mellette legalább 500 ml anyatej/tápszer. Állag: apróra vágott, darabos, családi ételek átalakítva. Naponta 3–5 étkezés.",
+  5:"A család étrendje átalakítva (só max. napi 2 g, hozzáadott cukor nélkül). Tehéntej italként max. napi 500 ml. Naponta kb. 5 étkezés."
+};
+
+/* ---------- Állapot és mentés ---------- */
+const KEY = "hozzataplalas.v1";
+let S = load();
+function defaults(){ return {version:1, profile:null, intro:{}, custom:[], settings:{waitDays:3}, planSettings:{mealsPerDay:null, perMeal:3, newOnlyWeekdays:true}, weekOpts:{}, weeks:{}, savedAt:null}; }
+function load(){
+  try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && s.version===1) return Object.assign(defaults(), s); }catch(e){}
+  return defaults();
+}
+let pillT;
+function save(){
+  S.savedAt = new Date().toISOString();
+  try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ alert("Nem sikerült menteni: " + e.message); return; }
+  const p = document.getElementById("savedPill"); p.classList.add("show");
+  clearTimeout(pillT); pillT = setTimeout(()=>p.classList.remove("show"), 900);
+}
+// biztonsági mentés bezáráskor / háttérbe kerüléskor is
+addEventListener("pagehide", ()=>{ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} });
+document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="hidden"){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} } });
+// ha másik lapon/ablakban változott, azt vegyük át (ne írjuk felül régi adattal)
+addEventListener("storage", e=>{ if(e.key===KEY && e.newValue){ try{ S = Object.assign(defaults(), JSON.parse(e.newValue)); if(typeof boot==="function") boot(); }catch(_){} } });
+if(navigator.storage && navigator.storage.persist){ navigator.storage.persist().catch(()=>{}); }
+
+/* ---------- Segédfüggvények ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const todayISO = () => { const d=new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10); };
+const parseD = iso => { const [y,m,d] = iso.split("-").map(Number); return new Date(y, m-1, d); };
+const fmtD = iso => parseD(iso).toLocaleDateString("hu-HU",{year:"numeric",month:"long",day:"numeric"});
+const daysBetween = (a,b) => Math.round((parseD(b)-parseD(a))/86400000);
+function age(birthISO, onISO){
+  const b = parseD(birthISO), t = parseD(onISO||todayISO());
+  let months = (t.getFullYear()-b.getFullYear())*12 + (t.getMonth()-b.getMonth());
+  if(t.getDate() < b.getDate()) months--;
+  const anchor = new Date(b.getFullYear(), b.getMonth()+months, b.getDate());
+  const restDays = Math.round((t-anchor)/86400000);
+  const weeks = Math.floor((t-b)/86400000/7);
+  return {months: Math.max(0,months), restDays, weeks, days: Math.round((t-b)/86400000)};
+}
+function levelFor(months){ let L = LEVELS[0]; for(const l of LEVELS) if(months>=l.from) L=l; return L; }
+function allFoods(){ return BASE_FOODS.concat(S.custom); }
+function monthLabel(m){ return m>=12 ? "1 éves kortól" : m+" hónapos kortól"; }
+
+/* ---------- Első indítás ---------- */
+function boot(){
+  if(!S.profile){ $("#onboarding").classList.remove("hidden"); $("#app").classList.add("hidden"); $("#onbBirth").max = todayISO(); return; }
+  $("#onboarding").classList.add("hidden"); $("#app").classList.remove("hidden");
+  renderAll();
+}
+$("#onbForm").addEventListener("submit", e=>{
+  e.preventDefault();
+  const name = $("#onbName").value.trim(), birth = $("#onbBirth").value;
+  if(!name || !birth) return;
+  if(birth > todayISO()){ alert("A születési dátum nem lehet a jövőben."); return; }
+  S.profile = {name, birth}; save(); boot();
+});
+
+/* ---------- Fejléc ---------- */
+function renderHeader(){
+  const a = age(S.profile.birth), L = levelFor(a.months);
+  $("#hName").textContent = S.profile.name;
+  let txt = a.months>=1 ? `${a.months} hónapos` : `${a.days} napos`;
+  if(a.months>=1 && a.restDays>0) txt += ` és ${a.restDays} napos`;
+  txt += ` · ${a.weeks}. hét · született: ${fmtD(S.profile.birth)}`;
+  $("#hAge").textContent = txt;
+  $("#hLevel").textContent = L.lvl ? `${L.lvl}. szint · ${L.short}` : "Még nincs hozzátáplálás";
+  document.title = S.profile.name + " – hozzátáplálás";
+}
+
+/* ---------- Alapanyagok ---------- */
+let filter = "now", query = "";
+const FILTERS = [["now","Most adható"],["new","Bevezethető, még nem volt"],["done","Bevezetve"],["later","Később"],["all","Mind"]];
+function foodState(f){ const r = S.intro[f.id]; if(!r) return "none"; return r.reaction && r.reaction!=="none" ? "reaction" : "done"; }
+
+function renderSummary(){
+  const a = age(S.profile.birth), L = levelFor(a.months), foods = allFoods();
+  const avail = foods.filter(f=>f.m<=a.months), done = foods.filter(f=>S.intro[f.id]);
+  const doneAvail = avail.filter(f=>S.intro[f.id]).length;
+  let html = `<h2>${esc(L.label)}</h2><p class="small muted" style="margin:0 0 10px">${esc(STAGE[L.lvl])}</p>
+  <div class="stats"><div class="stat"><b>${done.length}</b><span class="small muted">bevezetve</span></div>
+  <div class="stat"><b>${Math.max(0,avail.length-doneAvail)}</b><span class="small muted">most bevezethető</span></div>
+  <div class="stat"><b>${foods.length-avail.length}</b><span class="small muted">későbbre</span></div></div>`;
+  // várakozási szabály
+  const recs = Object.entries(S.intro).filter(([,r])=>r.date).sort((x,y)=>y[1].date.localeCompare(x[1].date));
+  const wait = S.settings.waitDays;
+  if(a.months < 4){
+    html += `<div class="notice info">4 hónapos (17 hetes) kor előtt nem javasolt a hozzátáplálás.</div>`;
+  } else if(a.months < 6 && !recs.length){
+    html += `<div class="notice info">A hozzátáplálást általában 6 hónapos kor körül érdemes kezdeni, ha a baba érett rá (lásd Tudnivalók). Korábbi kezdésről beszéljetek a védőnővel vagy a gyermekorvossal.</div>`;
+  }
+  if(recs.length){
+    const [lastId, last] = recs[0];
+    const f = foods.find(x=>x.id===lastId);
+    const since = daysBetween(last.date, todayISO());
+    const left = wait - since;
+    if(left>0) html += `<div class="notice warn"><b>Várj még ${left} napot</b> a következő új alapanyaggal. Legutóbb: ${esc(f?f.name:lastId)} (${since===0?"ma":since+" napja"}). Addig csak már ismert ételeket adj.</div>`;
+    else html += `<div class="notice ok"><b>Jöhet a következő új alapanyag!</b> Legutóbb: ${esc(f?f.name:lastId)}, ${since} napja. Új ételt délelőtt adj, az étkezés elején.</div>`;
+    const reacts = recs.filter(([,r])=>r.reaction==="severe" || r.reaction==="mild");
+    if(reacts.length) html += `<div class="notice bad">Reakciót jegyeztél fel: ${reacts.map(([id])=>esc((foods.find(x=>x.id===id)||{name:id}).name)).join(", ")}. Beszéld meg a gyermekorvossal.</div>`;
+  }
+  $("#summary").innerHTML = html;
+}
+
+function renderFilters(){
+  $("#filters").innerHTML = FILTERS.map(([k,l])=>`<button class="chip ${k===filter?"on":""}" data-f="${k}">${l}</button>`).join("");
+}
+$("#filters").addEventListener("click", e=>{ const b=e.target.closest("[data-f]"); if(!b) return; filter=b.dataset.f; renderFilters(); renderFoods(); });
+$("#q").addEventListener("input", e=>{ query=e.target.value.trim().toLowerCase(); renderFoods(); });
+
+const CHECK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+const openGroups = new Set();
+function renderFoods(){
+  const a = age(S.profile.birth);
+  let foods = allFoods();
+  if(query) foods = foods.filter(f=>f.name.toLowerCase().includes(query) || (f.al||[]).some(k=>ALLERGENS[k].n.toLowerCase().includes(query)));
+  foods = foods.filter(f=>{
+    const st=foodState(f), now=f.m<=a.months;
+    switch(filter){ case "now": return now; case "new": return now && st==="none"; case "done": return st!=="none"; case "later": return !now; default: return true; }
+  });
+  const groups = {};
+  for(const f of foods){ (groups[f.cat] ||= []).push(f); }
+  const order = Object.keys(CATS);
+  let html = "";
+  for(const c of order){
+    const list = groups[c]; if(!list) continue;
+    list.sort((x,y)=> x.m-y.m || x.name.localeCompare(y.name,"hu"));
+    const doneN = list.filter(f=>S.intro[f.id]).length;
+    const open = query || openGroups.has(c) || filter!=="all";
+    html += `<details class="group" data-c="${c}" ${open?"open":""}><summary><span>${CATS[c]}</span><span class="cnt">${doneN}/${list.length} ▾</span></summary><div class="list">`;
+    for(const f of list){
+      const st = foodState(f), now = f.m<=a.months, r = S.intro[f.id];
+      const cls = ["item", st==="done"?"done":"", st==="reaction"?"reaction":"", !now?"later":""].join(" ");
+      let meta = "";
+      for(const k of f.al||[]) meta += `<span class="tag al">${esc(ALLERGENS[k].n.split(" (")[0])}</span>`;
+      if(!now) meta += `<span class="tag">${monthLabel(f.m)}</span>`;
+      if(r && r.date) meta += `<span class="tag">✓ ${fmtD(r.date)}</span>`;
+      if(r && r.reaction==="mild") meta += `<span class="badge b-warn">enyhe reakció</span>`;
+      if(r && r.reaction==="severe") meta += `<span class="badge b-bad">súlyos reakció</span>`;
+      if(f.custom) meta += `<span class="tag">saját</span>`;
+      const note = r && r.note ? "📝 " + r.note : f.note;
+      html += `<div class="${cls}" data-id="${esc(f.id)}"><button class="check" aria-label="Bevezetve" data-tog="${esc(f.id)}">${CHECK_SVG}</button>
+        <div class="body"><div class="name">${esc(f.name)}</div>${meta?`<div class="meta">${meta}</div>`:""}${note?`<div class="note">${esc(note)}</div>`:""}</div></div>`;
+    }
+    html += `</div></details>`;
+  }
+  if(!html) html = `<div class="card muted">Nincs találat ebben a nézetben.</div>`;
+  $("#foodGroups").innerHTML = html;
+}
+$("#foodGroups").addEventListener("toggle", e=>{ const d=e.target; if(d.matches && d.matches("details.group")){ d.open?openGroups.add(d.dataset.c):openGroups.delete(d.dataset.c); } }, true);
+$("#foodGroups").addEventListener("click", e=>{
+  const t = e.target.closest("[data-tog]");
+  if(t){ toggleFood(t.dataset.tog); return; }
+  const it = e.target.closest(".item"); if(it) openFood(it.dataset.id);
+});
+function toggleFood(id){
+  const f = allFoods().find(x=>x.id===id); if(!f) return;
+  if(S.intro[id]){ delete S.intro[id]; }
+  else{
+    const a = age(S.profile.birth);
+    if(f.m > a.months && !confirm(`${f.name}: a források szerint ${monthLabel(f.m)} javasolt. Mégis bevezetettnek jelölöd?`)) return;
+    S.intro[id] = {date: todayISO(), reaction:"none", note:""};
+  }
+  save(); renderFoodsView(); renderAllergens();
+}
+
+/* ---------- Részletek ---------- */
+let curId = null;
+function setSeg(el, v){ el.querySelectorAll("button").forEach(b=>b.classList.toggle("on", b.dataset.v===v)); }
+function openFood(id){
+  const f = allFoods().find(x=>x.id===id); if(!f) return; curId = id;
+  const r = S.intro[id];
+  $("#fdName").textContent = f.name;
+  let meta = `<span class="tag">${CATS[f.cat]}</span><span class="tag">${monthLabel(f.m)}</span>`;
+  for(const k of f.al||[]) meta += `<span class="tag al">Allergén: ${esc(ALLERGENS[k].n)}</span>`;
+  $("#fdMeta").innerHTML = meta;
+  $("#fdNote").textContent = [f.note, ...(f.al||[]).map(k=>ALLERGENS[k].tip)].filter(Boolean).join(" ");
+  setSeg($("#fdState"), r?"yes":"no");
+  $("#fdDetails").classList.toggle("hidden", !r);
+  $("#fdDate").value = r ? r.date : todayISO(); $("#fdDate").max = todayISO();
+  setSeg($("#fdReact"), r ? (r.reaction||"none") : "none");
+  $("#fdText").value = r ? (r.note||"") : "";
+  $("#fdDelete").classList.toggle("hidden", !f.custom);
+  $("#foodDlg").showModal();
+}
+$("#fdState").addEventListener("click", e=>{
+  const b = e.target.closest("button"); if(!b) return;
+  if(b.dataset.v==="yes" && !S.intro[curId]){ S.intro[curId] = {date: $("#fdDate").value || todayISO(), reaction:"none", note:""}; }
+  if(b.dataset.v==="no"){ delete S.intro[curId]; }
+  setSeg($("#fdState"), b.dataset.v); $("#fdDetails").classList.toggle("hidden", b.dataset.v==="no"); save(); refreshLists();
+});
+$("#fdReact").addEventListener("click", e=>{
+  const b = e.target.closest("button"); if(!b || !S.intro[curId]) return;
+  S.intro[curId].reaction = b.dataset.v; setSeg($("#fdReact"), b.dataset.v); save(); refreshLists();
+  if(b.dataset.v==="severe") alert("Súlyos reakció esetén azonnal hívj orvosi segítséget (112)!");
+});
+$("#fdDate").addEventListener("change", e=>{ if(S.intro[curId] && e.target.value){ S.intro[curId].date = e.target.value; save(); refreshLists(); } });
+$("#fdText").addEventListener("input", e=>{ if(S.intro[curId]){ S.intro[curId].note = e.target.value; save(); } });
+$("#foodDlg").addEventListener("close", refreshLists);
+$("#fdDelete").addEventListener("click", ()=>{
+  const f = S.custom.find(x=>x.id===curId); if(!f) return;
+  if(!confirm(`Törlöd: ${f.name}?`)) return;
+  S.custom = S.custom.filter(x=>x.id!==curId); delete S.intro[curId]; save(); $("#foodDlg").close(); refreshLists();
+});
+
+/* ---------- Saját alapanyag ---------- */
+$("#aCat").innerHTML = Object.entries(CATS).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");
+$("#aMonth").innerHTML = [6,7,8,9,10,11,12].map(m=>`<option value="${m}">${monthLabel(m)}</option>`).join("");
+$("#aAl").innerHTML += Object.entries(ALLERGENS).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join("");
+$("#addFoodBtn").addEventListener("click", ()=>{ $("#aName").value=""; $("#addDlg").showModal(); });
+$("#aCancel").addEventListener("click", ()=>$("#addDlg").close());
+$("#addForm").addEventListener("submit", e=>{
+  const name = $("#aName").value.trim();
+  if(!name){ e.preventDefault(); return; }
+  const al = $("#aAl").value;
+  S.custom.push({id:"c_"+Date.now().toString(36), name, cat:$("#aCat").value, m:+$("#aMonth").value, al: al?[al]:[], note:"", custom:true});
+  save(); openGroups.add($("#aCat").value); setTimeout(refreshLists);
+});
+
+/* ---------- Allergének ---------- */
+function renderAllergens(){
+  const a = age(S.profile.birth), foods = allFoods();
+  let html = "";
+  for(const [k,A] of Object.entries(ALLERGENS)){
+    const fs = foods.filter(f=>(f.al||[]).includes(k));
+    const introd = fs.filter(f=>S.intro[f.id]).sort((x,y)=>S.intro[x.id].date.localeCompare(S.intro[y.id].date));
+    const react = fs.some(f=>S.intro[f.id] && S.intro[f.id].reaction && S.intro[f.id].reaction!=="none");
+    let dot="", status="";
+    if(react){ dot="bad"; status=`<span class="badge b-bad">reakció volt</span>`; }
+    else if(introd.length){ dot="ok"; status=`<span class="badge b-ok">bevezetve ${fmtD(S.intro[introd[0].id].date)}</span>`; }
+    else if(a.months>=A.m){ dot="now"; status=`<span class="badge b-warn">bevezethető</span>`; }
+    else status=`<span class="badge b-later">${monthLabel(A.m)}</span>`;
+    html += `<div class="al-row"><span class="dot ${dot}"></span><div style="flex:1"><div class="row" style="justify-content:space-between"><b>${esc(A.n)}</b>${status}</div>
+      <div class="note">${esc(A.tip)}</div>
+      <div class="meta" style="margin-top:6px">${fs.map(f=>`<span class="tag" style="${S.intro[f.id]?"background:var(--ok-soft);color:var(--ok)":""}">${S.intro[f.id]?"✓ ":""}${esc(f.name)}</span>`).join("")}</div></div></div>`;
+  }
+  if(a.months>=6 && a.months<12){
+    const missing = Object.entries(ALLERGENS).filter(([k,A])=>A.m<12 && !foods.some(f=>(f.al||[]).includes(k) && S.intro[f.id]));
+    if(missing.length) html = `<div class="al-row"><span class="dot now"></span><div class="small">Az 1. születésnapig még ${missing.length} allergéncsoport bevezetése van hátra: ${missing.map(([,A])=>esc(A.n.split(" (")[0])).join(", ")}.</div></div>` + html;
+  }
+  $("#alList").innerHTML = html;
+}
+
+/* ---------- Tudnivalók ---------- */
+function renderInfo(){
+  $("#v-info").innerHTML = `
+  <div class="card"><h2>Mikor kezdjük?</h2>
+    <p class="small" style="margin:0 0 6px">Az ESPGHAN 2017-es ajánlása szerint a hozzátáplálást nem a betöltött 17. hét előtt, de legkésőbb a 26. héten el kell kezdeni. Itthon általában 6 hónapos kor körül kezdik, ha a baba érett rá:</p>
+    <ul class="tight small"><li>biztosan tartja a fejét, segítséggel ül</li><li>tárgyakért nyúl, a szájába veszi őket</li><li>rágó mozdulatokat végez, nem tolja ki a nyelvével az ételt</li><li>érdeklődik, amikor esztek, nyitja a száját a kanál felé</li></ul>
+    <p class="small muted" style="margin:6px 0 0">Koraszülött babánál a kezdésről mindig a gyermekorvos dönt.</p></div>
+  <div class="card"><h2>Az első hét</h2>
+    <ul class="tight small"><li>1. nap: 1–2 teáskanál püré (5–20 g), anyatejjel/tápszerrel hígítva</li><li>2–3. nap: 3–5 evőkanál</li><li>4–5. nap: fél adag (kb. 60–90 g)</li><li>6–7. nap: teljes adag (kb. 180–200 g)</li></ul>
+    <p class="small muted" style="margin:6px 0 0">Minden baba más: ha nyitja a száját, kér még; ha elfordul, jóllakott. Soha ne erőltesd az ételt, de később érdemes újra megkínálni.</p></div>
+  <div class="card"><h2>Új alapanyag bevezetése</h2>
+    <ul class="tight small"><li>Egyszerre csak egy új alapanyagot adj, utána ${S.settings.waitDays} napig ne jöjjön újabb.</li><li>Az új ételt délelőtt (tízórai, ebéd) add, hogy az esetleges tünetek még napközben jelentkezzenek; hétköznap, ne utazás vagy ünnep előtt.</li><li>Az új ételt az étkezés elején kínáld.</li><li>Elsőként enyhe ízű, könnyen emészthető alapanyagot adj; az allergének csak néhány zöldség, gyümölcs után jöjjenek.</li><li>A vasban gazdag ételeket (hús, vassal dúsított gabonakása) minél korábban érdemes elkezdeni.</li><li>100 ml kész ételhez 1 kávéskanál olaj (repce, len, olíva).</li></ul></div>
+  <div class="card"><h2>Kerülendő</h2>
+    <ul class="tight small"><li><b>Méz 1 éves kor előtt</b> (botulizmus)</li><li>Hozzáadott só és cukor, édesítőszer</li><li>Tehéntej önálló italként 1 éves kor előtt</li><li>Nyers vagy lágy tojás, nyers hal, penészes sajt</li><li>Cékla és leveles zöldség (spenót, saláta) 10–12 hónapos kor előtt (nitrát)</li><li>Nagyszemű tonhal, kardhal, királymakréla, cápa, cserepeshal</li><li>Gyümölcslé rendszeresen 1 év alatt, tea mindennapi italként, ásványvíz, „babavíz”</li><li>Koffein, gyógyteák (csak orvosi javaslatra)</li></ul></div>
+  <div class="card"><h2>Félrenyelés megelőzése</h2>
+    <ul class="tight small"><li>Szőlő, koktélparadicsom, borsó, bogyós gyümölcs, virsli: csak negyedelve vagy hosszában félbe</li><li>Nyers alma és répa: csak reszelve</li><li>Olajos magvak, dió, mogyoró: csak krémként, őrölve (egészben 5 éves korig nem)</li><li>Cukorka, popcorn, chips, pillecukor, rágógumi: nem</li><li>Mindig ülve egyen, és soha ne hagyd egyedül evés közben</li></ul>
+    <p class="small muted" style="margin:6px 0 0">Érdemes elvégezni egy csecsemő-elsősegély tanfolyamot (pl. Magyar Gyermekmentő Alapítvány).</p></div>
+  <div class="card"><h2>Ital</h2>
+    <p class="small" style="margin:0">Anyatej vagy tápszer mellett forralt, majd lehűtött csapvíz (1 éves kor után már nem kell forralni). Igény szerint szoptatott babának 1 éves kor alatt nem feltétlenül kell víz. Bontott palackos vizet 24 óra után forralni kell.</p></div>
+  <div class="card"><h2>Tárolás</h2>
+    <ul class="tight small"><li>Hűtőben 48 óráig, fagyasztva 1–3 hónapig (hús akár 6 hónapig)</li><li>Kiolvasztott ételt ne fagyaszd vissza</li><li>Amiből a baba már evett, azt öntsd ki</li></ul></div>
+  <div class="card"><h2>D-vitamin</h2>
+    <p class="small" style="margin:0">Pótolni kell (napi 400–1000 NE). Ne a szájába csepegtesd, hanem kevés anyatejben, tápszerben vagy ételben oldva add.</p></div>
+  <p class="small muted" style="padding:0 4px">Források: Kiskanál Kommandó Hozzátáplálási Kisokos; Ambrus Éva: Anya, kérek még! Az app nem helyettesíti a gyermekorvos és a védőnő tanácsát.</p>`;
+}
+
+/* ---------- Profil ---------- */
+function renderProfile(){
+  $("#pName").value = S.profile.name; $("#pBirth").value = S.profile.birth; $("#pBirth").max = todayISO();
+  setSeg($("#waitSeg"), String(S.settings.waitDays));
+  $("#lastSaved").textContent = S.savedAt ? "Utolsó mentés: " + new Date(S.savedAt).toLocaleString("hu-HU") : "";
+}
+$("#pName").addEventListener("change", e=>{ const v=e.target.value.trim(); if(v){ S.profile.name=v; save(); renderHeader(); } });
+$("#pBirth").addEventListener("change", e=>{ const v=e.target.value; if(v && v<=todayISO()){ S.profile.birth=v; save(); renderAll(); } });
+$("#waitSeg").addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return; S.settings.waitDays=+b.dataset.v; save(); setSeg($("#waitSeg"), b.dataset.v); renderSummary(); renderInfo(); });
+$("#exportBtn").addEventListener("click", ()=>{
+  const blob = new Blob([JSON.stringify(S,null,2)], {type:"application/json"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+  a.download = `hozzataplalas-${(S.profile.name||"baba").toLowerCase().replace(/\s+/g,"-")}-${todayISO()}.json`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+});
+$("#importBtn").addEventListener("click", ()=>$("#importFile").click());
+$("#importFile").addEventListener("change", async e=>{
+  const file = e.target.files[0]; if(!file) return;
+  try{
+    const data = JSON.parse(await file.text());
+    if(!data || data.version!==1 || !data.profile) throw new Error("Ez nem az app mentésfájlja.");
+    if(!confirm("A visszatöltés felülírja a mostani adatokat. Folytatod?")) return;
+    S = Object.assign(defaults(), data); save(); renderAll(); alert("Visszatöltve.");
+  }catch(err){ alert("Nem sikerült visszatölteni: " + err.message); }
+  e.target.value = "";
+});
+$("#resetBtn").addEventListener("click", ()=>{
+  if(!confirm("Biztosan törölsz minden adatot (profil, pipák, jegyzetek)? Ez nem vonható vissza.")) return;
+  localStorage.removeItem(KEY); S = defaults(); boot();
+});
+
+/* ---------- Heti terv ---------- */
+const SLOTS = {
+  reggeli:{n:"Reggeli", morning:true,  pat:["gabona","tej","gyumolcs","gyumolcs","mag"]},
+  tizorai:{n:"Tízórai", morning:true,  pat:["gyumolcs","gabona","tej","gyumolcs","zoldseg"]},
+  ebed:   {n:"Ebéd",    morning:false, pat:["zoldseg","PROT","gabona","zoldseg","zoldseg"]},
+  uzsonna:{n:"Uzsonna", morning:false, pat:["gyumolcs","tej","gabona","zoldseg","gyumolcs"]},
+  vacsora:{n:"Vacsora", morning:false, pat:["zoldseg","gabona","tej","PROT","zoldseg"]}
+};
+// A Kisokos sorrendje: először tízórai, majd uzsonna, aztán reggeli/ebéd, végül vacsora
+const MEAL_SETS = {1:["tizorai"],2:["tizorai","uzsonna"],3:["tizorai","ebed","uzsonna"],4:["reggeli","tizorai","ebed","uzsonna"],5:["reggeli","tizorai","ebed","uzsonna","vacsora"]};
+const MEALS_RANGE = {0:"",1:"1–2",2:"2–3",3:"3–4",4:"4–5",5:"5"};
+const AL_ORDER = ["tojas","tej","gluten","foldimogyoro","hal","szoja","szezam","zeller","diofelek","rakfelek"];
+const NEW_CAT_ORDER = ["zoldseg","gyumolcs","hus","zoldseg","gyumolcs","gabona"];
+const PLAN_CATS = ["gyumolcs","zoldseg","gabona","hus","hal","tej","tojas","mag"];
+const WD = ["Hétfő","Kedd","Szerda","Csütörtök","Péntek","Szombat","Vasárnap"];
+const PROT_WEEK = {1:{egg:2,fish:2},2:{egg:3,fish:2},3:{egg:4,fish:2},4:{egg:7,fish:2},5:{egg:10,fish:2}};
+
+const toISO = d => { const x=new Date(d); x.setMinutes(x.getMinutes()-x.getTimezoneOffset()); return x.toISOString().slice(0,10); };
+const addDays = (iso,n) => { const d=parseD(iso); d.setDate(d.getDate()+n); return toISO(d); };
+function mondayOf(iso){ const d=parseD(iso); const wd=(d.getDay()+6)%7; d.setDate(d.getDate()-wd); return toISO(d); }
+const isWeekday = iso => { const g=parseD(iso).getDay(); return g>=1 && g<=5; };
+const shortName = n => n.replace(/\s*\(.*\)\s*/g,"").split(",")[0].trim();
+function rng(seedStr){ let h=1779033703^seedStr.length; for(let i=0;i<seedStr.length;i++){ h=Math.imul(h^seedStr.charCodeAt(i),3432918353); h=h<<13|h>>>19; }
+  return function(){ h=Math.imul(h^h>>>16,2246822507); h=Math.imul(h^h>>>13,3266489909); h^=h>>>16; return (h>>>0)/4294967296; }; }
+
+let curWeek = mondayOf(todayISO());
+function planSettings(){ return S.planSettings || (S.planSettings = {mealsPerDay:null, perMeal:3, newOnlyWeekdays:true}); }
+function recommendedMeals(){
+  const L = levelFor(age(S.profile.birth).months).lvl;
+  if(L<=1) return Object.keys(S.intro).length < 5 ? 1 : 2;
+  return {2:3,3:3,4:4,5:5}[L];
+}
+function mealsPerDay(){ return planSettings().mealsPerDay || recommendedMeals(); }
+function weekOpts(w){ S.weekOpts ||= {}; return S.weekOpts[w] ||= {newFoods:true, allergen:false, allergenKey:"auto", allergenCount:1}; }
+function introducedAllergens(){ const s=new Set(); for(const f of allFoods()) if(S.intro[f.id]) (f.al||[]).forEach(k=>s.add(k)); return s; }
+function reactedFoodIds(){ return new Set(Object.entries(S.intro).filter(([,r])=>r.reaction && r.reaction!=="none").map(([id])=>id)); }
+
+function allergenCandidates(onDateMonths){
+  const done = introducedAllergens(), foods = allFoods();
+  return AL_ORDER.filter(k=>!done.has(k) && ALLERGENS[k].m<=onDateMonths)
+    .map(k=>({k, food: foods.filter(f=>(f.al||[]).includes(k) && f.m<=onDateMonths && !S.intro[f.id]).sort((a,b)=>a.m-b.m)[0]}))
+    .filter(x=>x.food);
+}
+
+function generateWeek(w){
+  const ps = planSettings(), wo = weekOpts(w), today = todayISO();
+  const R = rng(w + ":" + Date.now());
+  const foods = allFoods(), byId = Object.fromEntries(foods.map(f=>[f.id,f]));
+  const reacted = reactedFoodIds();
+  const msgs = [];
+  // ismert alapanyagok (bevezetve, reakció nélkül)
+  const known = new Set(Object.keys(S.intro).filter(id=>byId[id] && !reacted.has(id) && PLAN_CATS.includes(byId[id].cat)));
+  const knownNonAllergen = [...known].filter(id=>!(byId[id].al||[]).length).length;
+  // bevezetési sor
+  const monthsAtEnd = age(S.profile.birth, addDays(w,6)).months;
+  const queue = [];
+  if(wo.allergen){
+    if(knownNonAllergen < 3) msgs.push(["warn","Allergént csak néhány (legalább 3) zöldség, gyümölcs után érdemes bevezetni. Ezen a héten ezért nem tervezett az app allergént."]);
+    else{
+      let cands = allergenCandidates(monthsAtEnd);
+      if(wo.allergenKey!=="auto") cands = cands.filter(c=>c.k===wo.allergenKey);
+      cands.slice(0, wo.allergenKey==="auto" ? wo.allergenCount : 1).forEach(c=>queue.push({id:c.food.id, kind:"allergen", al:c.k}));
+      if(!cands.length) msgs.push(["info","Nincs olyan allergén, amely ebben az életkorban még bevezethető és nincs bevezetve."]);
+    }
+  }
+  if(wo.newFoods){
+    const pool = foods.filter(f=>!S.intro[f.id] && !(f.al||[]).length && f.m<=monthsAtEnd && ["zoldseg","gyumolcs","hus","gabona"].includes(f.cat));
+    const byCat = {}; pool.sort((a,b)=>a.m-b.m || BASE_FOODS.indexOf(a)-BASE_FOODS.indexOf(b)).forEach(f=>(byCat[f.cat] ||= []).push(f));
+    // vas: ha még nincs hús, korán jöjjön
+    const order = known.size>=3 && ![...known].some(id=>byId[id].cat==="hus") ? ["hus",...NEW_CAT_ORDER] : NEW_CAT_ORDER;
+    for(let i=0, guard=0; guard<40; i++, guard++){ const c=order[i%order.length]; if(byCat[c] && byCat[c].length) queue.push({id:byCat[c].shift().id, kind:"new"}); if(queue.length>=8) break; }
+  }
+  // ütemezés: legutóbbi bevezetés + várakozás
+  let last = Object.values(S.intro).map(r=>r.date).filter(Boolean).sort().pop() || null;
+  const sched = {}; // dayIdx -> item
+  let qi = 0;
+  for(let d=0; d<7 && qi<queue.length; d++){
+    const date = addDays(w,d);
+    if(date < today) continue;
+    if(last && daysBetween(last,date) < S.settings.waitDays) continue;
+    const it = queue[qi];
+    if(byId[it.id].m > age(S.profile.birth,date).months) continue;
+    if((it.kind==="allergen" || ps.newOnlyWeekdays) && !isWeekday(date)) continue;
+    sched[d] = it; last = date; qi++;
+  }
+  if(queue.some(q=>q.kind==="allergen") && !Object.values(sched).some(x=>x.kind==="allergen"))
+    msgs.push(["warn","Az allergénnek nem jutott megfelelő nap ezen a héten (hétköznap, a várakozási idő letelte után). Próbáld a következő héten."]);
+  // napok összeállítása
+  const slots = MEAL_SETS[mealsPerDay()];
+  const L = Math.max(1, levelFor(monthsAtEnd).lvl);
+  const use = {}; let eggs=0, fish=0, liver=0, dayUsed = new Set();
+  const freq = wo.freq || {}, cap = ps.maxPerWeek || 0;
+  const poolKnown = new Set(known);
+  const days = [];
+  for(let d=0; d<7; d++){
+    const date = addDays(w,d);
+    const months = age(S.profile.birth,date).months;
+    dayUsed = new Set();
+    const avail = [...poolKnown].map(id=>byId[id]).filter(f=>f && f.m<=months);
+    const meals = [];
+    const ni = sched[d];
+    const newSlot = ni ? (slots.find(s=>s==="tizorai") || slots.find(s=>SLOTS[s].morning) || slots[0]) : null;
+    for(const s of slots){
+      const items = [];
+      if(s===newSlot){
+        items.push({id:ni.id, kind:ni.kind}); dayUsed.add(ni.id);
+        if(byId[ni.id].cat==="tojas") eggs++; if(byId[ni.id].cat==="hal") fish++;
+        const base = pick(avail.filter(f=>f.cat==="gyumolcs"||f.cat==="zoldseg"), items);
+        if(base) items.push({id:base.id, kind:""});
+        meals.push({slot:s, items}); continue;
+      }
+      const slotCats = SLOTS[s].pat.filter(c=>c!=="PROT"); const prot = SLOTS[s].pat.includes("PROT");
+      const fits = x => slotCats.includes(x.cat) || (prot && ["hus","hal","tojas"].includes(x.cat) && x.id!=="maj");
+      const n = Math.min(ps.perMeal, avail.filter(fits).length);
+      for(const cat of SLOTS[s].pat){
+        if(items.length>=n) break;
+        let cands;
+        if(cat==="PROT"){
+          cands = avail.filter(f=>{
+            if(f.cat==="hal") return fish < PROT_WEEK[L].fish;
+            if(f.cat==="tojas") return eggs < PROT_WEEK[L].egg;
+            if(f.id==="maj") return liver < 1;
+            return f.cat==="hus";
+          });
+        } else cands = avail.filter(f=>f.cat===cat);
+        let f = pick(cands, items, true);
+        if(!f){ const hp = items.some(i=>["hus","hal","tojas"].includes(byId[i.id].cat)); f = pick(avail.filter(x=>fits(x) && !(hp && ["hus","hal","tojas"].includes(x.cat))), items, true); }
+        if(!f) continue;
+        items.push({id:f.id, kind:""});
+        if(f.cat==="hal") fish++; if(f.cat==="tojas") eggs++; if(f.id==="maj") liver++;
+      }
+      // ha még mindig kevés, bármi ismerttel kiegészít
+      const isProt = x => ["hus","hal","tojas"].includes(x.cat);
+      while(items.length < n){ const hasProt = items.some(i=>isProt(byId[i.id])); const f = pick(avail.filter(x=>fits(x) && !(hasProt && isProt(x))), items); if(!f) break; items.push({id:f.id, kind:""}); if(f.cat==="hal") fish++; if(f.cat==="tojas") eggs++; }
+      meals.push({slot:s, items});
+    }
+    if(ni) poolKnown.add(ni.id); // a bevezetés napjától később is adható
+    days.push({date, meals});
+  }
+  function pick(cands, items, strict){
+    let c = cands.filter(f=>!items.some(i=>i.id===f.id));
+    if(strict) c = c.filter(f=>!dayUsed.has(f.id));
+    // heti gyakoriság: célszám (0 = ne legyen), illetve általános felső korlát
+    c = c.filter(f=>{ const t=freq[f.id], u=use[f.id]||0; if(t!==undefined) return u<t; return !cap || u<cap; });
+    if(!c.length) return null;
+    // a kevésbé használtak előnyben (változatosság)
+    // ugyanaz az alapanyag naponta lehetőleg csak egyszer
+    const fresh = c.filter(f=>!dayUsed.has(f.id)); const cc = fresh.length ? fresh : c;
+    const need = f => freq[f.id]!==undefined && (use[f.id]||0) < freq[f.id] ? 0 : 1;
+    cc.sort((a,b)=>need(a)-need(b) || (use[a.id]||0)-(use[b.id]||0) || R()-.5);
+    if(need(cc[0])===0){ const f=cc[0]; use[f.id]=(use[f.id]||0)+1; dayUsed.add(f.id); return f; }
+    const minU = use[cc[0].id]||0; const top = cc.filter(f=>(use[f.id]||0)<=minU+1);
+    const f = top[Math.floor(R()*top.length)];
+    use[f.id] = (use[f.id]||0)+1; dayUsed.add(f.id); return f;
+  }
+  if(known.size < 3) msgs.push(["info","Még kevés alapanyag van bevezetve, ezért az étkezések egyszerűek. Ahogy pipálod a bevezetett alapanyagokat, a terv egyre változatosabb lesz."]);
+  S.weeks ||= {}; S.weeks[w] = {days, msgs, mealsPerDay: mealsPerDay(), createdAt: new Date().toISOString()};
+  save();
+}
+
+function renderPlan(){
+  if(!S.profile) return;
+  const ps = planSettings(), wo = weekOpts(curWeek), plan = (S.weeks||{})[curWeek];
+  const end = addDays(curWeek,6);
+  $("#wTitle").textContent = `${parseD(curWeek).toLocaleDateString("hu-HU",{month:"long",day:"numeric"})} – ${parseD(end).toLocaleDateString("hu-HU",{month:"long",day:"numeric"})}`;
+  $("#wToday").classList.toggle("hidden", curWeek===mondayOf(todayISO()));
+  const rec = recommendedMeals(), L = levelFor(age(S.profile.birth).months);
+  setSeg($("#mealsSeg"), String(mealsPerDay()));
+  $("#mealsHint").textContent = L.lvl ? `(ajánlott: ${MEALS_RANGE[L.lvl]}${ps.mealsPerDay?"":", most automatikusan "+rec})` : "";
+  $("#mealsNames").textContent = "Étkezések: " + MEAL_SETS[mealsPerDay()].map(s=>SLOTS[s].n).join(", ") + (ps.mealsPerDay ? "" : " (az életkor alapján)");
+  setSeg($("#perMealSeg"), String(ps.perMeal));
+  $("#newWeekdays").checked = ps.newOnlyWeekdays;
+  $("#maxWeek").value = String(ps.maxPerWeek||0);
+  $("#woNew").checked = wo.newFoods; $("#woAl").checked = wo.allergen;
+  $("#woAlBox").classList.toggle("hidden", !wo.allergen);
+  const cands = allergenCandidates(age(S.profile.birth, end).months);
+  $("#woAlKey").innerHTML = `<option value="auto">Automatikus (${cands[0]?esc(ALLERGENS[cands[0].k].n.split(" (")[0]):"nincs"})</option>` + cands.map(c=>`<option value="${c.k}">${esc(ALLERGENS[c.k].n)}</option>`).join("");
+  $("#woAlKey").value = cands.some(c=>c.k===wo.allergenKey) ? wo.allergenKey : "auto";
+  $("#woAlCount").value = String(wo.allergenCount); $("#woAlCount").disabled = $("#woAlKey").value!=="auto";
+  $("#genBtn").textContent = plan ? "Újratervezés" : "Hét megtervezése";
+  const past = end < todayISO();
+  $("#weekOpts").classList.toggle("hidden", past && !plan);
+  let msgs = "";
+  if(L.lvl===0 && !Object.keys(S.intro).length) msgs += `<div class="notice info small">${esc(S.profile.name)} még nem érte el a hozzátáplálás szokásos kezdési idejét (kb. 6 hónap). Ha a védőnővel/orvossal megbeszéltétek a korábbi kezdést, pipáld ki az első alapanyagot az Alapanyagok fülön.</div>`;
+  if(plan) for(const [t,m] of plan.msgs||[]) msgs += `<div class="notice ${t} small">${esc(m)}</div>`;
+  $("#planMsgs").innerHTML = msgs;
+  // naptár
+  const byId = Object.fromEntries(allFoods().map(f=>[f.id,f]));
+  const t = todayISO();
+  if(!plan){ $("#days").innerHTML = `<div class="card muted">Ehhez a héthez még nincs terv. Állítsd be a paramétereket, majd nyomd meg a „Hét megtervezése” gombot.</div>`; return; }
+  $("#days").innerHTML = plan.days.map((day,di)=>{
+    const cls = ["day", day.date===t?"today":"", day.date<t?"past":""].join(" ");
+    const meals = day.meals.map((m,mi)=>{
+      const ings = m.items.map(it=>{
+        const f = byId[it.id]; if(!f) return "";
+        const intro = S.intro[it.id];
+        let c = "ing", pre = "";
+        if(it.kind==="allergen"){ c+=" allergen"; pre = intro ? "✓ " : "⚠ ÚJ allergén: "; }
+        else if(it.kind==="new"){ c+=" new"; pre = intro ? "✓ " : "ÚJ: "; }
+        else if((f.al||[]).length) c+=" al";
+        return `<span class="${c}">${pre}${esc(shortName(f.name))}</span>`;
+      }).join("");
+      const hasNew = m.items.some(i=>i.kind);
+      return `<div class="meal" data-d="${di}" data-m="${mi}"><div class="meal-n"><span>${SLOTS[m.slot].n}</span>${hasNew?'<span class="hint">kis adag, az étkezés elején</span>':""}</div>${m.recipe?`<div class="meal-r">🍲 ${esc(m.recipe)}</div>`:""}<div class="ings">${ings || '<span class="muted small">üres – koppints a szerkesztéshez</span>'}</div></div>`;
+    }).join("");
+    return `<div class="${cls}"><div class="day-h"><span>${WD[di]}</span><span class="d">${parseD(day.date).toLocaleDateString("hu-HU",{month:"short",day:"numeric"})}</span></div>${meals}</div>`;
+  }).join("");
+  renderFreq();
+}
+function planCounts(plan){ const c={}; for(const d of plan.days) for(const m of d.meals) for(const it of m.items) c[it.id]=(c[it.id]||0)+1; return c; }
+function renderFreq(){
+  const plan = (S.weeks||{})[curWeek]; const card = $("#freqCard");
+  card.classList.toggle("hidden", !plan); if(!plan) return;
+  const wo = weekOpts(curWeek); wo.freq ||= {};
+  const counts = planCounts(plan), byId = Object.fromEntries(allFoods().map(f=>[f.id,f]));
+  const ids = new Set([...Object.keys(counts), ...Object.keys(wo.freq)]);
+  // a bevezetett, de nem használt alapanyagok is kerüljenek a lista végére
+  for(const id of Object.keys(S.intro)) if(byId[id] && PLAN_CATS.includes(byId[id].cat)) ids.add(id);
+  const rows = [...ids].filter(id=>byId[id]).sort((a,b)=>(counts[b]||0)-(counts[a]||0) || byId[a].name.localeCompare(byId[b].name,"hu"));
+  let changed = false;
+  $("#freqList").innerHTML = rows.map(id=>{
+    const t = wo.freq[id], c = counts[id]||0; if(t!==undefined && t!==c) changed = true;
+    return `<div class="fq"><span class="n">${esc(shortName(byId[id].name))} <span class="muted small">· ${CATS[byId[id].cat].split(",")[0].toLowerCase()}</span></span>
+      <button type="button" class="mini" data-fq="${esc(id)}" data-d="-1">−</button>
+      <span class="v ${t!==undefined?"set":""}">${t!==undefined ? t+"×" : c+"×"}</span>
+      <button type="button" class="mini" data-fq="${esc(id)}" data-d="1">+</button>
+      <button type="button" class="mini ${t===undefined?"hidden":""}" data-fqr="${esc(id)}" title="Vissza automatikusra">↺</button></div>`;
+  }).join("");
+  $("#freqSum").textContent = `(${Object.keys(counts).length} féle)`;
+  $("#freqRegen").classList.toggle("hidden", !changed);
+}
+$("#freqList").addEventListener("click", e=>{
+  const b = e.target.closest("button"); if(!b) return;
+  const wo = weekOpts(curWeek); wo.freq ||= {};
+  if(b.dataset.fqr){ delete wo.freq[b.dataset.fqr]; }
+  else if(b.dataset.fq){
+    const id=b.dataset.fq, cur = wo.freq[id]!==undefined ? wo.freq[id] : (planCounts(S.weeks[curWeek])[id]||0);
+    wo.freq[id] = Math.max(0, Math.min(21, cur + (+b.dataset.d)));
+  }
+  save(); renderFreq();
+});
+$("#freqRegen").addEventListener("click", ()=>{ if(!confirm("Az újratervezés felülírja a heti tervet (a kiválasztott recepteket és kézi módosításokat is). Folytatod?")) return; generateWeek(curWeek); renderPlan(); $("#freqCard").open = true; });
+$("#maxWeek").addEventListener("change", e=>{ planSettings().maxPerWeek = +e.target.value; save(); });
+
+// beállítások
+$("#mealsSeg").addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return; planSettings().mealsPerDay=+b.dataset.v; save(); renderPlan(); });
+$("#perMealSeg").addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return; planSettings().perMeal=+b.dataset.v; save(); renderPlan(); });
+$("#newWeekdays").addEventListener("change", e=>{ planSettings().newOnlyWeekdays=e.target.checked; save(); });
+$("#woNew").addEventListener("change", e=>{ weekOpts(curWeek).newFoods=e.target.checked; save(); });
+$("#woAl").addEventListener("change", e=>{ weekOpts(curWeek).allergen=e.target.checked; save(); renderPlan(); });
+$("#woAlKey").addEventListener("change", e=>{ weekOpts(curWeek).allergenKey=e.target.value; save(); renderPlan(); });
+$("#woAlCount").addEventListener("change", e=>{ weekOpts(curWeek).allergenCount=+e.target.value; save(); });
+$("#genBtn").addEventListener("click", ()=>{
+  if((S.weeks||{})[curWeek] && !confirm("Az újratervezés felülírja ennek a hétnek a tervét (a kézi módosításokat is). Folytatod?")) return;
+  generateWeek(curWeek); renderPlan();
+});
+$("#wPrev").addEventListener("click", ()=>{ curWeek=addDays(curWeek,-7); renderPlan(); });
+$("#wNext").addEventListener("click", ()=>{ curWeek=addDays(curWeek,7); renderPlan(); });
+$("#wToday").addEventListener("click", ()=>{ curWeek=mondayOf(todayISO()); renderPlan(); });
+
+// étkezés szerkesztése
+let curMeal = null;
+$("#days").addEventListener("click", e=>{ const m=e.target.closest(".meal"); if(!m) return; curMeal={d:+m.dataset.d, m:+m.dataset.m}; renderMealDlg(); $("#mealDlg").showModal(); });
+function renderMealDlg(){
+  const plan = S.weeks[curWeek], day = plan.days[curMeal.d], meal = day.meals[curMeal.m];
+  const byId = Object.fromEntries(allFoods().map(f=>[f.id,f]));
+  $("#mdTitle").textContent = `${WD[curMeal.d]} – ${SLOTS[meal.slot].n}`;
+  $("#mdSub").textContent = fmtD(day.date);
+  $("#mdItems").innerHTML = meal.items.map((it,i)=>{
+    const f = byId[it.id]; if(!f) return "";
+    const intro = S.intro[it.id];
+    let extra = "";
+    if(it.kind){
+      extra = intro ? `<span class="badge b-ok">bevezetve ${fmtD(intro.date)}</span>` : `<button type="button" class="mini" data-intro="${i}">Megtörtént ✓</button>`;
+    }
+    const lab = it.kind==="allergen" ? `<span class="badge b-bad">allergén</span> ` : it.kind==="new" ? `<span class="badge b-level">új</span> ` : "";
+    const tip = it.kind ? `<div class="note">${esc([f.note, ...(f.al||[]).map(k=>ALLERGENS[k].tip)].filter(Boolean).join(" "))}</div>` : "";
+    return `<div class="edit-row"><div class="n">${lab}${esc(f.name)}${tip}</div>${extra}${it.kind?"":`<button type="button" class="mini" data-swap="${i}" title="Csere">⇄</button>`}<button type="button" class="mini" data-del="${i}" title="Törlés">✕</button></div>`;
+  }).join("") || `<p class="muted small">Nincs alapanyag.</p>`;
+  // receptjavaslatok
+  const hasNew = meal.items.some(i=>i.kind);
+  const sug = suggestRecipes(meal, day.date);
+  let rh = `<label class="f">Receptötletek az „Anya, kérek még!” könyvből</label>`;
+  if(meal.recipe) rh += `<div class="notice ok small">Kiválasztva: <b>${esc(meal.recipe)}</b> <button type="button" class="mini" id="mdUnrec" style="margin-left:6px">Mégse</button></div>`;
+  if(hasNew) rh += `<p class="small muted" style="margin:0 0 4px">Ebben az étkezésben új alapanyag van, ezért ezt ne keverd recepttel: adj kis adagot, egy ismert alapanyaggal. A receptek csak ötletnek szólnak.</p>`;
+  rh += sug.ready.map((x,i)=>`<div class="rec"><div class="n"><b>${esc(x.r.name)}</b><span class="small muted">${x.r.ings.map(g=>ingLabel(g,sug.byId)).join(", ")}${x.r.note?" · "+esc(x.r.note):""}</span></div>${hasNew?"":`<button type="button" class="mini" data-rec="${esc(x.r.name)}">Ezt főzöm</button>`}</div>`).join("");
+  rh += sug.near.map(x=>`<div class="rec near"><div class="n"><b>${esc(x.r.name)}</b><span class="small" style="color:var(--warn)">Még hiányzik: ${x.missing.map(g=>ingLabel(g,sug.byId)).join(", ")}</span></div></div>`).join("");
+  if(!sug.ready.length && !sug.near.length) rh += `<p class="small muted">Ehhez az életkorhoz és a bevezetett alapanyagokhoz még nincs illő recept. Ahogy több alapanyag lesz bevezetve, egyre több ötlet jelenik meg.</p>`;
+  $("#mdRecipes").innerHTML = rh;
+  const known = allFoods().filter(f=>S.intro[f.id] && !meal.items.some(i=>i.id===f.id)).sort((a,b)=>a.name.localeCompare(b.name,"hu"));
+  $("#mdAdd").innerHTML = `<option value="">Válassz a bevezetett alapanyagok közül…</option>` + Object.entries(CATS).map(([c,cn])=>{
+    const l = known.filter(f=>f.cat===c); return l.length ? `<optgroup label="${cn}">${l.map(f=>`<option value="${esc(f.id)}">${esc(f.name)}</option>`).join("")}</optgroup>` : "";
+  }).join("");
+}
+$("#mdItems").addEventListener("click", e=>{
+  const plan = S.weeks[curWeek], day = plan.days[curMeal.d], meal = day.meals[curMeal.m];
+  const b = e.target.closest("button"); if(!b) return;
+  if(b.dataset.del!==undefined){ meal.items.splice(+b.dataset.del,1); }
+  else if(b.dataset.swap!==undefined){
+    const i=+b.dataset.swap, cur = allFoods().find(f=>f.id===meal.items[i].id);
+    const alts = allFoods().filter(f=>f.cat===cur.cat && S.intro[f.id] && !reactedFoodIds().has(f.id) && !meal.items.some(x=>x.id===f.id));
+    if(!alts.length){ alert("Nincs másik bevezetett alapanyag ebben a kategóriában."); return; }
+    meal.items[i] = {id: alts[Math.floor(Math.random()*alts.length)].id, kind:""};
+  }
+  else if(b.dataset.intro!==undefined){
+    const it = meal.items[+b.dataset.intro];
+    if(day.date > todayISO()){ alert("Ez a nap még nem jött el."); return; }
+    S.intro[it.id] = {date: day.date, reaction:"none", note:""};
+  }
+  save(); renderMealDlg(); refreshLists();
+});
+$("#mdRecipes").addEventListener("click", e=>{
+  const plan = S.weeks[curWeek], day = plan.days[curMeal.d], meal = day.meals[curMeal.m];
+  const b = e.target.closest("button"); if(!b) return;
+  if(b.id==="mdUnrec"){ delete meal.recipe; }
+  else if(b.dataset.rec){
+    const r = recipes().find(x=>x.name===b.dataset.rec); if(!r) return;
+    const sug = suggestRecipes(meal, day.date);
+    const prefer = meal.items.map(i=>i.id);
+    meal.items = r.ings.map(g=>resolveIng(g, sug.ok, sug.byId, prefer)).filter(Boolean).map(f=>({id:f.id, kind:""}));
+    meal.recipe = r.name;
+  }
+  save(); renderMealDlg(); renderPlan();
+});
+$("#mdAdd").addEventListener("change", e=>{
+  if(!e.target.value) return;
+  S.weeks[curWeek].days[curMeal.d].meals[curMeal.m].items.push({id:e.target.value, kind:""});
+  save(); renderMealDlg(); renderPlan();
+});
+$("#mealDlg").addEventListener("close", renderPlan);
+
+/* ---------- Receptek: Ambrus Éva – Anya, kérek még! (csak a nevek és a fő alapanyagok) ---------- */
+// [név, könyv szerinti életkor (hó), alapanyagok, étkezések: R=reggeli T=tízórai/uzsonna E=ebéd V=vacsora, megjegyzés]
+// @hal = bármely bevezetett hal, @hus = bármely bevezetett hús, @gyumolcs = bármely bevezetett gyümölcs
+const RECIPES_RAW = [
+  ["Sütőtökpüré",6,["sutotok"],"TE",""],
+  ["Barackpüré",6,["oszibarack"],"T",""],
+  ["Burgonyapüré",6,["burgonya"],"E",""],
+  ["Almapüré",6,["alma"],"RT",""],
+  ["Körtepüré",6,["korte"],"RT",""],
+  ["Édesburgonyapüré",6,["edesburgonya"],"TE",""],
+  ["Mangópüré",6,["mango"],"T",""],
+  ["Banánpüré",6,["banan"],"RT",""],
+  ["Avokádó-banán püré",6,["avokado","banan"],"RT",""],
+  ["Almás gesztenyepüré",7,["alma","gesztenye"],"RT",""],
+  ["Áfonyás almapüré",9,["afonya","alma"],"RT",""],
+  ["Almás-barackos-fahéjas búzadarapüré joghurttal",7,["alma","sargabarack","buza","joghurt"],"RT",""],
+  ["Körtés banánpüré babakeksszel",7,["korte","banan","babakeksz"],"RT",""],
+  ["Szilvás barack joghurttal",7,["szilva","oszibarack","joghurt"],"RT",""],
+  ["Zöldalmás áfonyapüré joghurtos túrókrémmel",9,["turo","joghurt","babakeksz","alma","afonya"],"RT",""],
+  ["Túrós ananász joghurttal",11,["ananasz","turo","joghurt"],"RT",""],
+  ["Joghurtos pempő almás-rebarbarás öntettel",11,["zab","rizs","rebarbara","alma","joghurt"],"R",""],
+  ["Első sóska-/spenótfőzelék",11,["burgonya","spenot","alma"],"EV",""],
+  ["Babpüré",10,["bab"],"EV",""],
+  ["Sajtos-spárgás újburgonya",9,["burgonya","sparga","sajt"],"EV",""],
+  ["Cukkinis burgonyapüré",9,["cukkini","burgonya","hagyma"],"EV",""],
+  ["Csicsókás répapüré",10,["csicsoka","sargarepa"],"EV",""],
+  ["Karfiolos brokkolipüré sajttal",9,["brokkoli","karfiol","rizs","sajt","tojas"],"EV",""],
+  ["Halas-édesburgonyás szárzellerfőzelék kakukkfűvel",9,["edesburgonya","zeller","@hal"],"E",""],
+  ["Tavaszi zöldségpüré karfiolrizzsel",9,["retek","sparga","burgonya","hagyma","karfiol","sajt"],"EV",""],
+  ["Gesztenyés alma csirkehússal",9,["csirke","alma","gesztenye"],"E",""],
+  ["Paradicsomos zöldségek tésztával",7,["paradicsom","sargarepa","csirke","teszta","karfiol","sajt"],"E",""],
+  ["Cukkinis zöldborsó lazaccal és kuszkusszal",9,["lazac","cukkini","zoldborso","kuszkusz"],"E",""],
+  ["Halacskás sárgapüré",9,["@hal","edesburgonya","csicsoka","sargarepa"],"E",""],
+  ["Zöldborsós-édesburgonyás hal",7,["zoldborso","edesburgonya","@hal"],"E",""],
+  ["Padlizsános csirke",9,["padlizsan","burgonya","csirke"],"E",""],
+  ["Gyümölcsös hús kuszkusszal",9,["@hus","kuszkusz","@gyumolcs"],"E",""],
+  ["Brokkolipüré édesburgonyával és csirkemellel",9,["edesburgonya","brokkoli","csirke","hagyma"],"E",""],
+  ["Fehérzöldséges tészta zöldfűszerekkel",9,["cukkini","hagyma","zeller","turo","teszta"],"EV",""],
+  ["Zöldséges borjú",9,["hagyma","sargarepa","paradicsom","marha"],"E",""],
+  ["Zöldséges máj burgonyával",9,["paradicsom","sutotok","maj","burgonya"],"E","A máj legfeljebb heti 1 evőkanál."],
+  ["Gyümölcsös kukoricapuding",9,["kukorica","aszalt"],"RT",""],
+  ["Zöldséges bulgur",9,["sargarepa","petrezselyemgyoker","paradicsom","zoldborso","bulgur"],"EV",""],
+  ["Zöld tészta sajttal",11,["vaj","spenot","brokkoli","tejszin","teszta","sajt"],"EV","Só nélkül készítsd."],
+  ["Paradicsomos-zöldfűszeres-csirkés tészta",9,["csirke","hagyma","paradicsom","teszta","sajt"],"E","Só, bors nélkül készítsd."],
+  ["Bababolognai",9,["paradicsom","sargarepa","cukkini","hagyma","@hus","teszta"],"E",""],
+  ["Zöldséges pásztorpite",9,["hagyma","sargarepa","paradicsom","zoldborso","karfiol","zoldbab","burgonya"],"EV",""],
+  ["Babavadas",9,["sargarepa","petrezselyemgyoker","edesburgonya","hagyma","nyul","joghurt"],"E","Mustárt, ecetet kis mennyiségben, vagy hagyd el."],
+  ["Brokkolis-karalábés-sajtos hal tésztával",9,["brokkoli","karalabe","@hal","sajt","teszta"],"E",""],
+  ["Zöld lazac",9,["spenot","brokkoli","lazac","rizs"],"E",""],
+  ["Sütőpapírban sült hal",7,["@hal","hagyma"],"EV","Zöldségekkel ízlés szerint."],
+  ["Házi halrudak",8,["@hal","buza","tojas","kenyer"],"EV",""],
+  ["Húsgolyó babáknak",8,["marha","sargarepa","tojas","zab"],"EV",""],
+  ["Csirkés nuggets",8,["csirke","tojas","kenyer"],"EV",""],
+  ["Répás-vöröslencsés nuggets",9,["hagyma","sargarepa","edesburgonya","lencse","tojas","sajt","kenyer"],"EV",""],
+  ["Zöldséges nuggets",8,["burgonya","sargarepa","brokkoli","zab","kenyer"],"EV","Só nélkül készítsd."],
+  ["Zöldséges fasírt",10,["brokkoli","sargarepa","csirke","sajt","zoldborso"],"EV","Só, bors nélkül készítsd."],
+  ["Csicseriborsó-fasírt zöldfűszerekkel",9,["csicseri","hagyma","tojas","zab"],"EV","Só nélkül készítsd."],
+  ["Csicseriborsós-zöldséges palacsinta",9,["csicseri","sargarepa","hagyma","paprika"],"EV",""],
+  ["Zöldséges lepény",9,["tojas","bulgur","rizs","kukorica","sargarepa","hagyma","zab"],"EV",""],
+  ["Mini babapizza",9,["buza","paradicsom","sajt"],"V","1 év alatt só és cukor nélkül."],
+  ["Babacsinta (alaprecept)",7,["banan","tojas","buza"],"RT",""],
+  ["Túrós-almás babacsinta",7,["alma","tojas","turo","buza","zab"],"RT",""],
+  ["Almás-mogyorós puffasztott quinoa",11,["alma","quinoa","foldimogyoro"],"RT","Jó a földimogyoró rendszeres adására."],
+  ["Almás zabkása",8,["zab","alma"],"R",""],
+  ["Joghurtos zabkása",9,["zab","joghurt"],"R",""],
+  ["Kókuszos zabkása",10,["kokusz","zab"],"R","Vaníliás cukor helyett vaníliarudat használj."],
+  ["Vöröslencse-krémleves natúr joghurttal",9,["hagyma","sargarepa","paszternak","lencse","joghurt"],"EV",""],
+  ["Zöldséges paradicsomkrémleves",11,["hagyma","csicsoka","sargarepa","edesburgonya","karalabe","paradicsom"],"EV","Só nélkül készítsd."],
+  ["Édesburgonyás túrógombóc",9,["edesburgonya","burgonya","buza","zab","turo"],"EV",""],
+  ["Túrógombóc quinoával, főzés nélkül",9,["turo","quinoa"],"T","Vaníliás cukor helyett vaníliarudat használj."],
+  ["„Tojásmuffin” tejjel",12,["tojas","tehentej","kenyer","paprika","paradicsom","sajt"],"RV",""],
+  ["Zöldséges csirkemellsonka",7,["csirke","sargarepa"],"V","Só, bors nélkül készítsd."],
+  ["Sajtos-zöldséges frittata",8,["sargarepa","cukkini","brokkoli","tojas","sajt"],"RV",""],
+  ["Rakott burgonya bababarát módra",9,["edesburgonya","burgonya","csicsoka","@hus","hagyma","joghurt","tojas"],"E",""],
+  ["Hamis chilis bab",10,["hagyma","sargarepa","paradicsom","marha","cukkini","bab","kukorica"],"E","Só nélkül készítsd."],
+  ["Quiche",12,["buza","sajt","vaj","paprika","tejszin","paradicsom","tojas"],"V",""],
+  ["Babakeksz",6,["alma","buza"],"T",""],
+  ["Banános babakeksz",8,["vaj","banan","tojas","buza"],"T",""],
+  ["Sütőtökös babakeksz",7,["buza","zab","tojas","sutotok"],"T",""],
+  ["Almás korong",7,["alma","tojas","rizs"],"T",""],
+  ["Túrós kevert",9,["turo","tojas","banan"],"T","Mézzel csak 1 éves kor után."],
+  ["Almás-répás zabmuffin",9,["tojas","zab","joghurt","alma","sargarepa"],"RT",""],
+  ["Sütőtökös kenyérke",8,["tojas","sutotok","joghurt","buza"],"RT",""],
+  ["Házi energiagolyók",10,["aszalt","foldimogyoro","zab","dio","kokusz"],"T",""],
+  ["Mangó-eper jégkrém",9,["mango","eper"],"T",""],
+  ["Banán-mangó fagyi",6,["banan","mango","joghurt"],"T",""],
+  ["Cseresznye-banán fagyi",9,["banan","cseresznye"],"T",""],
+  ["Banán-avokádó jégkrém",6,["banan","avokado"],"T",""],
+  ["Töltött tojás",7,["tojas","joghurt"],"TV",""],
+  ["Májgaluska",9,["maj","tojas","buza","kenyer"],"E","A máj legfeljebb heti 1 evőkanál."],
+  ["Házi májkrém vagy húskrém",9,["maj"],"V",""],
+  ["Édesburgonyás szendvics- vagy pizzaalap",7,["edesburgonya","zab","tojas"],"RV",""],
+  ["Avokádós-tonhalas kence",10,["avokado","tonhal"],"RV",""],
+  ["Céklakrém",10,["cekla","hagyma","sajt"],"RV",""],
+  ["Tojáskrém",9,["tojas","alma"],"RV",""],
+  ["Halpástétom",9,["@hal","hagyma","paradicsom","vaj"],"RV",""],
+  ["Baba körözött",8,["turo","joghurt","paprika","sajt"],"RV",""]
+];
+const SLOT_CODE = {reggeli:"R", tizorai:"T", uzsonna:"T", ebed:"E", vacsora:"V"};
+const TOKENS = {"@hal": f=>f.cat==="hal" && f.id!=="garnela", "@hus": f=>["csirke","pulyka","sertes","marha","nyul"].includes(f.id), "@gyumolcs": f=>f.cat==="gyumolcs"};
+const TOKEN_NAME = {"@hal":"hal","@hus":"hús","@gyumolcs":"gyümölcs"};
+function recipes(){
+  const byId = Object.fromEntries(allFoods().map(f=>[f.id,f]));
+  return RECIPES_RAW.map(([name,m,ings,slots,note])=>{
+    // a szigorúbb életkor számít: a könyvé vagy a Kisokos szerinti legkésőbbi alapanyagé
+    const eff = Math.max(m, ...ings.filter(i=>!i.startsWith("@")).map(i=>byId[i]?byId[i].m:m));
+    return {name, m:eff, bookM:m, ings, slots, note};
+  });
+}
+// egy recept-alapanyag kielégíthető-e: van-e bevezetett (reakció nélküli) étel rá
+function resolveIng(ing, okSet, byId, prefer){
+  if(ing.startsWith("@")){
+    const c = [...okSet].map(id=>byId[id]).filter(f=>f && TOKENS[ing](f));
+    if(!c.length) return null;
+    return (prefer && c.find(f=>prefer.includes(f.id))) || c[0];
+  }
+  return okSet.has(ing) ? byId[ing] : null;
+}
+function suggestRecipes(meal, date){
+  const months = age(S.profile.birth, date).months;
+  const byId = Object.fromEntries(allFoods().map(f=>[f.id,f]));
+  const reacted = reactedFoodIds();
+  const ok = new Set(Object.keys(S.intro).filter(id=>byId[id] && !reacted.has(id) && S.intro[id].date<=date));
+  const mealIds = meal.items.map(i=>i.id);
+  const code = SLOT_CODE[meal.slot];
+  const out = [];
+  for(const r of recipes()){
+    if(r.m > months) continue;
+    const missing = r.ings.filter(i=>!resolveIng(i, ok, byId));
+    const overlap = r.ings.filter(i=> i.startsWith("@") ? mealIds.some(id=>byId[id] && TOKENS[i](byId[id])) : mealIds.includes(i)).length;
+    const slotFit = r.slots.includes(code) ? 1 : 0;
+    out.push({r, missing, overlap, slotFit});
+  }
+  const ready = out.filter(x=>!x.missing.length).sort((a,b)=>b.slotFit-a.slotFit || b.overlap-a.overlap || a.r.ings.length-b.r.ings.length);
+  const near = out.filter(x=>x.missing.length && x.missing.length<=2 && x.slotFit).sort((a,b)=>a.missing.length-b.missing.length || b.overlap-a.overlap);
+  const top = ready.filter(x=>x.slotFit).slice(0,4);
+  if(top.length<3) top.push(...ready.filter(x=>!x.slotFit && x.overlap).slice(0,3-top.length));
+  return {ready: top, near: top.length>=3 ? [] : near.slice(0, 3-top.length+1), ok, byId};
+}
+function ingLabel(i, byId){ return i.startsWith("@") ? TOKEN_NAME[i] : (byId[i] ? shortName(byId[i].name) : i); }
+
+/* ---------- Navigáció ---------- */
+let view = "foods";
+$("#tabs").addEventListener("click", e=>{
+  const b = e.target.closest("button"); if(!b) return; view = b.dataset.v;
+  document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on", x===b));
+  for(const v of ["foods","plan","allergens","info","profile"]) $("#v-"+v).classList.toggle("hidden", v!==view);
+  if(view==="profile") renderProfile();
+  if(view==="plan") renderPlan();
+  document.querySelector("main").classList.toggle("wide", view==="plan"); $("#days").classList.toggle("wide", view==="plan");
+  scrollTo(0,0);
+});
+
+function renderFoodsView(){ renderSummary(); renderFoods(); }
+function refreshLists(){ renderFoodsView(); renderAllergens(); if(view==="plan") renderPlan(); }
+function renderAll(){ renderHeader(); renderFilters(); renderFoodsView(); renderAllergens(); renderInfo(); renderProfile(); renderPlan(); }
+
+// napváltáskor (pl. éjfél után nyitva hagyva) frissítés
+document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible" && S.profile) renderAll(); });
+
+boot();
+
+// Offline működés telepített (webcímről megnyitott) változatnál
+if("serviceWorker" in navigator && location.protocol.startsWith("http")){
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>
