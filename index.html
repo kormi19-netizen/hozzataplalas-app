@@ -190,7 +190,7 @@ ul.tight{margin:6px 0;padding-left:20px} ul.tight li{margin:3px 0}
         <select id="maxWeek"><option value="0">Nincs korlát</option><option value="3">3×</option><option value="5">5×</option><option value="7">7×</option><option value="10">10×</option></select>
         <p class="small muted" style="margin:6px 0 0">Az egyes alapanyagokat a terv alatti „Alapanyagok ezen a héten” listában külön is szabályozhatod.</p>
         <label class="toggle"><span>Új (nem allergén) alapanyag is csak hétköznap</span><input type="checkbox" id="newWeekdays"></label>
-        <p class="small muted" style="margin:0">Allergént az app csak hétköznap, a nap első felében (reggeli vagy tízórai) tervez, 4 egymást követő napon, péntektől soha nem kezdve, hogy szükség esetén elérhető legyen az orvos. Az étkezéseket a könyv receptjeiből állítja össze, tejtermék naponta legfeljebb egyszer szerepel.</p>
+        <p class="small muted" style="margin:0">Allergént az app csak hétköznap, a nap első felében (reggeli vagy tízórai) tervez, 4 egymást követő napon, péntektől soha nem kezdve, hogy szükség esetén elérhető legyen az orvos. Az étkezéseket a könyv receptjeiből állítja össze (a kombinált pürétől kezdve, 7–8 hónaptól inkább darabosabb ételekkel), ebédre mindig húsos ételt tesz, tejtermék naponta legfeljebb egyszer szerepel.</p>
       </details>
       <div class="card" id="weekOpts">
         <h2>Ezen a héten</h2>
@@ -907,7 +907,13 @@ function generateWeek(w){
   // 2) Új (nem allergén) alapanyagok a maradék napokra
   if(wo.newFoods){
     const pool = foods.filter(f=>!S.intro[f.id] && !plannedIds.has(f.id) && !(f.al||[]).length && f.m<=monthsAtEnd && ["zoldseg","gyumolcs","hus","gabona"].includes(f.cat));
-    const byCat = {}; pool.sort((a,b)=>a.m-b.m || BASE_FOODS.indexOf(a)-BASE_FOODS.indexOf(b)).forEach(f=>(byCat[f.cat] ||= []).push(f));
+    // azok az alapanyagok jöjjenek előbb, amelyekkel a legtöbb új recept válik elkészíthetővé
+    const R2 = recipes().filter(r=>r.sec!=="egyszeru" && r.m<=monthsAtEnd);
+    const has = (g,set) => g.startsWith("@") ? [...set].some(id=>byId[id] && TOKENS[g](byId[id])) : set.has(g);
+    const unlock = f => { const set = new Set([...known, f.id]); return R2.filter(r=>r.ings.every(g=>has(g,set)) && !r.ings.every(g=>has(g,known))).length*3
+      + R2.filter(r=>r.ings.filter(g=>!has(g,set)).length===1 && r.ings.some(g=>g===f.id)).length; };
+    const U = Object.fromEntries(pool.map(f=>[f.id, unlock(f)]));
+    const byCat = {}; pool.sort((a,b)=>a.m-b.m || U[b.id]-U[a.id] || BASE_FOODS.indexOf(a)-BASE_FOODS.indexOf(b)).forEach(f=>(byCat[f.cat] ||= []).push(f));
     const order = known.size>=3 && ![...known].some(id=>byId[id].cat==="hus") ? ["hus",...NEW_CAT_ORDER] : NEW_CAT_ORDER;
     const queue = []; for(let i=0; i<40 && queue.length<8; i++){ const c=order[i%order.length]; if(byCat[c] && byCat[c].length) queue.push(byCat[c].shift()); }
     let qi = 0;
@@ -942,9 +948,12 @@ function generateWeek(w){
     if(it && it.kind==="allergen" && isDairy(byId[it.id])) dairy++;
     const meals = [];
     // receptválasztó
+    const lvl = levelFor(months).lvl;
+    const isMeat = f => f.cat==="hus" && f.id!=="tofu";
     function chooseRecipe(slot, opts={}){
       const code = SLOT_CODE[slot], cands = [];
       for(const r of RECS){
+        if(r.sec==="egyszeru") continue; // egyszerű (egy alapanyagos) pürék nem kellenek
         if(r.m > months || !r.slots.includes(code) || dayRec.has(r.name)) continue;
         if(opts.maxIngs && r.ings.length > opts.maxIngs) continue;
         const res = []; let ok = true;
@@ -957,12 +966,21 @@ function generateWeek(w){
           if(!f){ ok=false; break; } res.push(f);
         }
         if(!ok) continue;
+        // ebédhez mindig legyen hús (a könyv tippje szerint hússal gazdagítható receptekhez hozzáadjuk)
+        if(slot==="ebed" && !opts.noMeat && !res.some(isMeat)){
+          if(!r.meatOk) continue;
+          const m = [...avail].map(id=>byId[id]).filter(f=>isMeat(f) && f.id!=="maj" && allowedIng(f)).sort((a,b)=>(use[a.id]||0)-(use[b.id]||0) || R()-.5)[0];
+          if(!m) continue; res.push(m);
+        }
+        if(res.length < 2) continue; // egy alapanyagos étkezés nem lehet
         const nDairy = res.filter(isDairy).length;
         if(nDairy && dairy>=1) continue; // tejtermék naponta legfeljebb egyszer
         const nFish = res.filter(f=>f.cat==="hal").length, nEgg = res.filter(f=>f.cat==="tojas").length, nLiver = res.filter(f=>f.id==="maj").length;
         if(fish+nFish > PROT_WEEK[L].fish || eggs+nEgg > PROT_WEEK[L].egg || liver+nLiver > 1) continue;
         const need = res.filter(f=>freq[f.id]!==undefined && (use[f.id]||0) < freq[f.id]).length;
-        const score = (recUse[r.name]||0)*3 + res.filter(f=>dayUsed.has(f.id)).length*1.5
+        // 2. szinttől (7–8 hó) a darabosabb ételek az előnyösebbek
+        const texture = lvl>=2 ? (r.sec==="kombi" ? 2.5 : (r.sec==="darabos"||r.sec==="totyogo"||r.sec==="alap") ? -1 : 0) : 0;
+        const score = texture + (recUse[r.name]||0)*3 + res.filter(f=>dayUsed.has(f.id)).length*1.5
           + (res.length < ps.perMeal ? (ps.perMeal-res.length)*1.2 : 0) - need*3 + R()*1.5;
         cands.push({r, res, score});
       }
@@ -974,34 +992,25 @@ function generateWeek(w){
       for(const f of c.res){ use[f.id]=(use[f.id]||0)+1; dayUsed.add(f.id); if(f.cat==="hal") fish++; if(f.cat==="tojas") eggs++; if(f.id==="maj") liver++; if(isDairy(f)) dairy++; }
     }
     for(const s of slots){
-      if(s===introSlot && it.kind==="new"){
-        // új alapanyag: önmagában, kis adagban
-        meals.push({slot:s, items:[{id:it.id, kind:"new", n:1}], recipe:null, note:"Az új alapanyag önmagában, kis adagban, az étkezés elején."});
-        continue;
-      }
-      if(s===introSlot && it.kind==="allergen"){
-        // allergén: kis mennyiség egy már ismert, egyszerű ételbe keverve
-        const c = chooseRecipe(s, {maxIngs:2});
-        const meal = {slot:s, items:[], recipe:null, note:"Az allergént kis mennyiségben (pl. egy mokkáskanálnyit) a már ismert ételbe keverve add."};
+      if(s===introSlot){
+        // új alapanyag / allergén: kis mennyiség egy már ismert recept ételébe keverve (Kisokos: pl. a banánt a megszokott almához)
+        const c = chooseRecipe(s, {maxIngs:3, noMeat:true});
+        const meal = {slot:s, items:[], recipe:null, note: it.kind==="allergen" ? "Az allergént kis mennyiségben (pl. egy mokkáskanálnyit) a már ismert ételbe keverve add." : "Az új alapanyagot kis mennyiségben, a már ismert ételbe keverve add."};
         if(c){ commit(c); meal.recipe = c.r.name; meal.items = c.res.map(f=>({id:f.id, kind:""})); }
-        meal.items.push({id:it.id, kind:"allergen", n:it.n});
+        else meal.note += " Még nincs olyan recept, amelynek minden alapanyaga ismert, ezért egy már bevezetett pürébe keverd.";
+        meal.items.push({id:it.id, kind:it.kind, n:it.n});
         meals.push(meal); continue;
       }
       const c = chooseRecipe(s);
       if(c){ commit(c); meals.push({slot:s, items:c.res.map(f=>({id:f.id, kind:""})), recipe:c.r.name}); continue; }
-      // nincs elkészíthető recept: egyetlen ismert alapanyag önmagában (nem keverünk recept nélkül)
-      const code = SLOT_CODE[s];
-      const fitCats = code==="E"||code==="V" ? ["zoldseg","hus","gabona","hal","tojas"] : ["gyumolcs","gabona","tej","zoldseg"];
-      const single = [...avail].map(id=>byId[id]).filter(f=>fitCats.includes(f.cat) && allowedIng(f) && !(isDairy(f) && dairy>=1) && !(f.cat==="hal" && fish>=PROT_WEEK[L].fish) && !(f.cat==="tojas" && eggs>=PROT_WEEK[L].egg) && f.id!=="maj" && !(f.al||[]).includes("foldimogyoro") && !(f.al||[]).includes("szezam"))
-        .sort((a,b)=>(dayUsed.has(a.id)-dayUsed.has(b.id)) || (use[a.id]||0)-(use[b.id]||0) || R()-.5)[0];
-      if(single){ commit({r:{name:"__single"+single.id}, res:[single]}); meals.push({slot:s, items:[{id:single.id, kind:""}], recipe:null, note:"Egyszerűen, önmagában (pl. püré)."}); fallbackUsed = true; }
-      else meals.push({slot:s, items:[], recipe:null});
+      // nincs elkészíthető recept: üresen hagyjuk (egy alapanyagos étkezést nem javaslunk)
+      meals.push({slot:s, items:[], recipe:null, note: s==="ebed" ? "Még nincs olyan húsos recept, amelynek minden alapanyaga be van vezetve." : "Még nincs olyan recept, amelynek minden alapanyaga be van vezetve."}); fallbackUsed = true; continue;
     }
     if(it && it.kind==="new") poolKnown.add(it.id);              // másnaptól receptekben is szerepelhet
     if(it && it.kind==="allergen" && it.n===AL_DAYS) poolKnown.add(it.id);
     days.push({date, meals});
   }
-  if(fallbackUsed) msgs.push(["info","Néhány étkezéshez még nincs olyan recept, aminek minden alapanyaga be van vezetve. Ezeknél az app egyetlen alapanyagot javasol önmagában, keverés nélkül."]);
+  if(fallbackUsed) msgs.push(["info","Néhány étkezéshez még nincs olyan kombinált recept, amelynek minden alapanyaga be van vezetve (ebédnél hússal), ezért ezek üresen maradtak. Koppints rájuk, és az app megmutatja, melyik recepthez mi hiányzik még."]);
   S.weeks ||= {}; S.weeks[w] = {days, msgs, mealsPerDay: mealsPerDay(), createdAt: new Date().toISOString()};
   save();
 }
@@ -1049,8 +1058,8 @@ function renderPlan(){
         return `<span class="${c}">${pre}${esc(shortName(f.name))}</span>`;
       }).join("");
       const hasNew = m.items.some(i=>i.kind);
-      const mnote = m.note && !hasNew ? `<div class="small muted" style="margin-top:3px">${esc(m.note)}</div>` : "";
-      return `<div class="meal" data-d="${di}" data-m="${mi}"><div class="meal-n"><span>${SLOTS[m.slot].n}</span>${hasNew?'<span class="hint">kis adag, az étkezés elején</span>':""}</div>${m.recipe?`<div class="meal-r">🍲 ${esc(m.recipe)}</div>`:""}<div class="ings">${ings || '<span class="muted small">üres – koppints a szerkesztéshez</span>'}</div>${mnote}</div>`;
+      const mnote = m.note && (!hasNew || !m.items.length) ? `<div class="small muted" style="margin-top:3px">${esc(m.note)}</div>` : "";
+      return `<div class="meal" data-d="${di}" data-m="${mi}"><div class="meal-n"><span>${SLOTS[m.slot].n}</span>${hasNew?'<span class="hint">kis adag, az étkezés elején</span>':""}</div>${m.recipe?`<div class="meal-r">🍲 ${esc(m.recipe)}</div>`:""}<div class="ings">${ings || '<span class="muted small">nincs recept – koppints a részletekért</span>'}</div>${mnote}</div>`;
     }).join("");
     return `<div class="${cls}"><div class="day-h"><span>${WD[di]}</span><span class="d">${parseD(day.date).toLocaleDateString("hu-HU",{month:"short",day:"numeric"})}</span></div>${meals}</div>`;
   }).join("");
@@ -1279,12 +1288,17 @@ const RECIPES_RAW = [
 const SLOT_CODE = {reggeli:"R", tizorai:"T", uzsonna:"T", ebed:"E", vacsora:"V"};
 const TOKENS = {"@hal": f=>f.cat==="hal" && f.id!=="garnela", "@hus": f=>["csirke","pulyka","sertes","marha","nyul"].includes(f.id), "@gyumolcs": f=>f.cat==="gyumolcs"};
 const TOKEN_NAME = {"@hal":"hal","@hus":"hús","@gyumolcs":"gyümölcs"};
+// a könyv fejezetei a receptek sorrendje szerint
+function recipeSection(i){ return i<=10?"egyszeru": i<=36?"kombi": i<=57?"darabos": i<=71?"totyogo": i<=83?"nasi": i<=84?"alkalmi":"alap"; }
+const SECTION_NAME = {egyszeru:"Egyszerű pürék", kombi:"Kombinált pürék", darabos:"Darabos ételek, kézbe való falatok", totyogo:"Totyogóknak", nasi:"Nassolnivalók", alkalmi:"Alkalmi receptek", alap:"Alapreceptek"};
+// a könyv tippje szerint hússal gazdagítható receptek
+const MEAT_OK = new Set(["Első sóska-/spenótfőzelék","Babpüré","Cukkinis burgonyapüré","Csicsókás répapüré"]);
 function recipes(){
   const byId = Object.fromEntries(allFoods().map(f=>[f.id,f]));
-  return RECIPES_RAW.map(([name,m,ings,slots,note])=>{
+  return RECIPES_RAW.map(([name,m,ings,slots,note], idx)=>{
     // a szigorúbb életkor számít: a könyvé vagy a Kisokos szerinti legkésőbbi alapanyagé
     const eff = Math.max(m, ...ings.filter(i=>!i.startsWith("@")).map(i=>byId[i]?byId[i].m:m));
-    return {name, m:eff, bookM:m, ings, slots, note};
+    return {name, m:eff, bookM:m, ings, slots, note, sec:recipeSection(idx), meatOk:MEAT_OK.has(name)};
   });
 }
 // egy recept-alapanyag kielégíthető-e: van-e bevezetett (reakció nélküli) étel rá
@@ -1305,7 +1319,7 @@ function suggestRecipes(meal, date){
   const code = SLOT_CODE[meal.slot];
   const out = [];
   for(const r of recipes()){
-    if(r.m > months) continue;
+    if(r.m > months || r.sec==="egyszeru") continue;
     const missing = r.ings.filter(i=>!resolveIng(i, ok, byId));
     const overlap = r.ings.filter(i=> i.startsWith("@") ? mealIds.some(id=>byId[id] && TOKENS[i](byId[id])) : mealIds.includes(i)).length;
     const slotFit = r.slots.includes(code) ? 1 : 0;
