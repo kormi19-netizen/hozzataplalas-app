@@ -70,7 +70,7 @@ textarea{min-height:70px;resize:vertical}
 .tag{font-size:.74rem;padding:1px 7px;border-radius:999px;background:#f3ece4;color:#6d6158}
 .tag.al{background:#fde2cf;color:#9a4a1c}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
-nav.tabs button{flex:1;border:0;background:none;padding:9px 2px 8px;font-size:.74rem;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+nav.tabs button{flex:1;min-width:0;border:0;background:none;padding:9px 1px 8px;font-size:.7rem;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
 nav.tabs button .ic{font-size:1.25rem;line-height:1}
 nav.tabs button.on{color:var(--accent);font-weight:700}
 .btn{border:0;border-radius:10px;padding:11px 16px;background:var(--accent);color:#fff;font-weight:600;cursor:pointer}
@@ -189,6 +189,7 @@ ul.tight{margin:6px 0;padding-left:20px} ul.tight li{margin:3px 0}
         <label class="f" for="maxWeek">Ugyanaz az alapanyag legfeljebb hányszor egy héten</label>
         <select id="maxWeek"><option value="0">Nincs korlát</option><option value="3">3×</option><option value="5">5×</option><option value="7">7×</option><option value="10">10×</option></select>
         <p class="small muted" style="margin:6px 0 0">Az egyes alapanyagokat a terv alatti „Alapanyagok ezen a héten” listában külön is szabályozhatod.</p>
+        <label class="toggle"><span>Csak a spájzban lévő alapanyagokból tervezzen</span><input type="checkbox" id="usePantry"></label>
         <label class="toggle"><span>Új (nem allergén) alapanyag is csak hétköznap</span><input type="checkbox" id="newWeekdays"></label>
         <p class="small muted" style="margin:0">Allergént az app csak hétköznap, a nap első felében (reggeli vagy tízórai) tervez, 4 egymást követő napon, péntektől soha nem kezdve, hogy szükség esetén elérhető legyen az orvos. Az étkezéseket a könyv receptjeiből állítja össze (a kombinált pürétől kezdve, 7–8 hónaptól inkább darabosabb ételekkel), ebédre mindig húsos vagy halas ételt tesz, tejtermék naponta legfeljebb egyszer szerepel.</p>
       </details>
@@ -209,7 +210,7 @@ ul.tight{margin:6px 0;padding-left:20px} ul.tight li{margin:3px 0}
       <div class="legend"><span><i class="sw" style="background:var(--accent)"></i>új alapanyag</span><span><i class="sw" style="background:var(--bad)"></i>allergén bevezetése</span><span><i class="sw" style="background:#f3ece4;box-shadow:inset 0 0 0 1.5px #e9a27c"></i>már bevezetett allergén</span></div>
       <div class="days" id="days"></div>
       <details class="card" id="freqCard" style="margin-top:12px">
-        <summary style="cursor:pointer;font-weight:700">🧺 Alapanyagok ezen a héten <span class="muted small" id="freqSum"></span></summary>
+        <summary style="cursor:pointer;font-weight:700">🛒 Alapanyagok ezen a héten <span class="muted small" id="freqSum"></span></summary>
         <p class="small muted" style="margin:6px 0 8px">Hányszor szerepel az alapanyag a heti tervben. A − és + gombokkal megadhatod, hányszor legyen (0 = ezen a héten ne), majd nyomd meg az Újratervezést. Bevásárlólistának is jó.</p>
         <div id="freqList"></div>
         <button class="btn full hidden" id="freqRegen" style="margin-top:10px">Újratervezés ezekkel a számokkal</button>
@@ -218,6 +219,18 @@ ul.tight{margin:6px 0;padding-left:20px} ul.tight li{margin:3px 0}
     </section>
 
     <!-- ALLERGÉNEK -->
+    <section id="v-pantry" class="hidden">
+      <div class="card">
+        <h2>Spájz</h2>
+        <p class="small muted" style="margin:0">Pipáld ki, mi van most otthon. A heti terv ezekből és a már bevezetett alapanyagokból állítja össze az étkezéseket, és új alapanyagot vagy allergént is ezek közül javasol. Ha a spájz üres, az app minden bevezetett alapanyaggal tervez.</p>
+        <div class="stats" style="margin-top:10px"><div class="stat"><b id="pnCount">0</b><span class="small muted">van otthon</span></div><div class="stat"><b id="pnUsable">0</b><span class="small muted">ebből bevezetve</span></div></div>
+        <div class="row" style="margin-top:10px"><button class="btn sec" id="pnClear">Spájz ürítése</button></div>
+      </div>
+      <input type="search" id="pq" placeholder="Keresés…">
+      <div class="chips" id="pFilters"></div>
+      <div id="pantryGroups"></div>
+    </section>
+
     <section id="v-allergens" class="hidden">
       <div class="card">
         <h2>Allergének</h2>
@@ -278,6 +291,7 @@ ul.tight{margin:6px 0;padding-left:20px} ul.tight li{margin:3px 0}
   <nav class="tabs" id="tabs">
     <button data-v="foods" class="on"><span class="ic">🥄</span>Alapanyagok</button>
     <button data-v="plan"><span class="ic">📅</span>Heti terv</button>
+    <button data-v="pantry"><span class="ic">🧺</span>Spájz</button>
     <button data-v="allergens"><span class="ic">⚠️</span>Allergének</button>
     <button data-v="info"><span class="ic">📖</span>Tudnivalók</button>
     <button data-v="profile"><span class="ic">👶</span>Profil</button>
@@ -852,10 +866,12 @@ function weekOpts(w){ S.weekOpts ||= {}; return S.weekOpts[w] ||= {newFoods:true
 function introducedAllergens(){ const s=new Set(); for(const f of allFoods()) if(S.intro[f.id]) (f.al||[]).forEach(k=>s.add(k)); return s; }
 function reactedFoodIds(){ return new Set(Object.entries(S.intro).filter(([,r])=>r.reaction && r.reaction!=="none").map(([id])=>id)); }
 
+function pantryActive(){ return planSettings().usePantry!==false && Object.values(S.pantry||{}).some(Boolean); }
+function inPantry(id){ return !pantryActive() || !!(S.pantry||{})[id]; }
 function allergenCandidates(onDateMonths){
   const done = introducedAllergens(), foods = allFoods();
   return AL_ORDER.filter(k=>!done.has(k) && ALLERGENS[k].m<=onDateMonths)
-    .map(k=>({k, food: foods.filter(f=>(f.al||[]).includes(k) && f.m<=onDateMonths && !S.intro[f.id]).sort((a,b)=>a.m-b.m)[0]}))
+    .map(k=>({k, food: foods.filter(f=>(f.al||[]).includes(k) && f.m<=onDateMonths && !S.intro[f.id]).sort((a,b)=>inPantry(b.id)-inPantry(a.id) || a.m-b.m)[0]}))
     .filter(x=>x.food);
 }
 
@@ -868,7 +884,10 @@ function generateWeek(w){
   const msgs = [];
   const wait = S.settings.waitDays;
   // ismert alapanyagok (bevezetve, reakció nélkül)
-  const known = new Set(Object.keys(S.intro).filter(id=>byId[id] && !reacted.has(id) && PLAN_CATS.includes(byId[id].cat)));
+  const knownAll = new Set(Object.keys(S.intro).filter(id=>byId[id] && !reacted.has(id) && PLAN_CATS.includes(byId[id].cat)));
+  // spájz: csak az otthon lévő, bevezetett alapanyagokból tervez
+  const known = new Set([...knownAll].filter(inPantry));
+  if(pantryActive()) msgs.push(["info",`A terv a spájzban lévő ${known.size} bevezetett alapanyagból készült (összesen ${knownAll.size} van bevezetve).`]);
   // más hetek terveiben már betervezett (még nem kipipált) bevezetések
   const planned = [];
   for(const [ow, op] of Object.entries(S.weeks||{})){ if(ow===w) continue;
@@ -891,6 +910,7 @@ function generateWeek(w){
       if(wo.allergenKey!=="auto") cands = cands.filter(c=>c.k===wo.allergenKey);
       const c = cands[0];
       if(!c) msgs.push(["info","Nincs olyan allergén, amely ebben az életkorban még bevezethető és nincs bevezetve."]);
+      else if(!inPantry(c.food.id)) msgs.push(["warn",`Allergén bevezetéséhez a spájzban nincs megfelelő alapanyag. Érdemes beszerezni: ${shortName(c.food.name).toLowerCase()} (${ALLERGENS[c.k].n.split(" (")[0].toLowerCase()}).`]);
       else{
         for(let d=0; d+AL_DAYS-1<=4; d++){ // kezdés legkésőbb kedden, hogy péntekig véget érjen
           const date = dateOf(d);
@@ -908,7 +928,8 @@ function generateWeek(w){
   }
   // 2) Új (nem allergén) alapanyagok a maradék napokra
   if(wo.newFoods){
-    const pool = foods.filter(f=>!S.intro[f.id] && !plannedIds.has(f.id) && !(f.al||[]).length && f.m<=monthsAtEnd && ["zoldseg","gyumolcs","hus","gabona"].includes(f.cat));
+    const poolAll = foods.filter(f=>!S.intro[f.id] && !plannedIds.has(f.id) && !(f.al||[]).length && f.m<=monthsAtEnd && ["zoldseg","gyumolcs","hus","gabona"].includes(f.cat));
+    const pool = poolAll.filter(f=>inPantry(f.id));
     // azok az alapanyagok jöjjenek előbb, amelyekkel a legtöbb új recept válik elkészíthetővé
     const R2 = recipes().filter(r=>r.sec!=="egyszeru" && r.m<=monthsAtEnd);
     const has = (g,set) => g.startsWith("@") ? [...set].some(id=>byId[id] && TOKENS[g](byId[id])) : set.has(g);
@@ -918,6 +939,10 @@ function generateWeek(w){
     const byCat = {}; pool.sort((a,b)=>a.m-b.m || U[b.id]-U[a.id] || BASE_FOODS.indexOf(a)-BASE_FOODS.indexOf(b)).forEach(f=>(byCat[f.cat] ||= []).push(f));
     const order = known.size>=3 && ![...known].some(id=>byId[id].cat==="hus") ? ["hus",...NEW_CAT_ORDER] : NEW_CAT_ORDER;
     const queue = []; for(let i=0; i<40 && queue.length<8; i++){ const c=order[i%order.length]; if(byCat[c] && byCat[c].length) queue.push(byCat[c].shift()); }
+    if(pantryActive()){
+      const miss = poolAll.filter(f=>!inPantry(f.id)).map(f=>({f, u:unlock(f)})).sort((a,b)=>b.u-a.u || a.f.m-b.f.m).slice(0,4);
+      if(queue.length < 2 && miss.length) msgs.push(["info",`Kevés bevezethető új alapanyag van a spájzban. Érdemes beszerezni: ${miss.map(x=>shortName(x.f.name).toLowerCase()).join(", ")}.`]);
+    }
     let qi = 0;
     for(let d=0; d<7 && qi<queue.length; d++){
       const date = dateOf(d);
@@ -1044,6 +1069,7 @@ function renderPlan(){
   $("#mealsNames").textContent = "Étkezések: " + MEAL_SETS[mealsPerDay()].map(s=>SLOTS[s].n).join(", ") + (ps.mealsPerDay ? "" : " (az életkor alapján)");
   setSeg($("#perMealSeg"), String(ps.perMeal));
   $("#newWeekdays").checked = ps.newOnlyWeekdays;
+  $("#usePantry").checked = ps.usePantry!==false;
   $("#maxWeek").value = String(ps.maxPerWeek||0);
   $("#woNew").checked = wo.newFoods; $("#woAl").checked = wo.allergen;
   $("#woAlBox").classList.toggle("hidden", !wo.allergen);
@@ -1331,7 +1357,7 @@ function suggestRecipes(meal, date){
   const months = age(S.profile.birth, date).months;
   const byId = Object.fromEntries(allFoods().map(f=>[f.id,f]));
   const reacted = reactedFoodIds();
-  const ok = new Set(Object.keys(S.intro).filter(id=>byId[id] && !reacted.has(id) && S.intro[id].date<=date));
+  const ok = new Set(Object.keys(S.intro).filter(id=>byId[id] && !reacted.has(id) && S.intro[id].date<=date && inPantry(id)));
   const mealIds = meal.items.map(i=>i.id);
   const code = SLOT_CODE[meal.slot];
   const out = [];
@@ -1350,21 +1376,63 @@ function suggestRecipes(meal, date){
 }
 function ingLabel(i, byId){ return i.startsWith("@") ? TOKEN_NAME[i] : (byId[i] ? shortName(byId[i].name) : i); }
 
+/* ---------- Spájz ---------- */
+let pFilter = "all", pQuery = "";
+const P_FILTERS = [["all","Mind"],["have","Van otthon"],["none","Nincs otthon"],["intro","Bevezetett"]];
+function renderPantry(){
+  if(!S.profile) return;
+  S.pantry ||= {};
+  $("#pFilters").innerHTML = P_FILTERS.map(([k,l])=>`<button class="chip ${k===pFilter?"on":""}" data-pf="${k}">${l}</button>`).join("");
+  let foods = allFoods().filter(f=>PLAN_CATS.includes(f.cat) || ["zsir","fuszer","egyeb"].includes(f.cat));
+  if(pQuery) foods = foods.filter(f=>f.name.toLowerCase().includes(pQuery));
+  foods = foods.filter(f=>{ const h=!!S.pantry[f.id]; return pFilter==="all" || (pFilter==="have"&&h) || (pFilter==="none"&&!h) || (pFilter==="intro"&&S.intro[f.id]); });
+  const groups = {}; for(const f of foods) (groups[f.cat] ||= []).push(f);
+  const a = age(S.profile.birth);
+  let html = "";
+  for(const c of Object.keys(CATS)){
+    const list = groups[c]; if(!list) continue;
+    list.sort((x,y)=>x.name.localeCompare(y.name,"hu"));
+    const n = list.filter(f=>S.pantry[f.id]).length;
+    html += `<details class="group" ${pQuery||pFilter!=="all"||openPGroups.has(c)?"open":""} data-c="${c}"><summary><span>${CATS[c]}</span><span class="cnt">${n}/${list.length} ▾</span></summary><div class="list">`;
+    for(const f of list){
+      const have = !!S.pantry[f.id];
+      let meta = "";
+      if(S.intro[f.id]) meta += `<span class="tag" style="background:var(--ok-soft);color:var(--ok)">bevezetve</span>`;
+      else if(f.m<=a.months) meta += `<span class="tag">bevezethető</span>`;
+      else meta += `<span class="tag">${monthLabel(f.m)}</span>`;
+      for(const k of f.al||[]) meta += `<span class="tag al">${esc(ALLERGENS[k].n.split(" (")[0])}</span>`;
+      html += `<div class="item ${have?"done":""}" data-pid="${esc(f.id)}"><button class="check" aria-label="Van otthon">${CHECK_SVG}</button><div class="body"><div class="name">${esc(f.name)}</div><div class="meta">${meta}</div></div></div>`;
+    }
+    html += `</div></details>`;
+  }
+  $("#pantryGroups").innerHTML = html || `<div class="card muted">Nincs találat.</div>`;
+  const have = Object.keys(S.pantry).filter(id=>S.pantry[id]);
+  $("#pnCount").textContent = have.length; $("#pnUsable").textContent = have.filter(id=>S.intro[id]).length;
+}
+const openPGroups = new Set();
+$("#pantryGroups").addEventListener("toggle", e=>{ const d=e.target; if(d.matches && d.matches("details.group")) d.open?openPGroups.add(d.dataset.c):openPGroups.delete(d.dataset.c); }, true);
+$("#pantryGroups").addEventListener("click", e=>{ const it=e.target.closest("[data-pid]"); if(!it) return; S.pantry ||= {}; const id=it.dataset.pid; if(S.pantry[id]) delete S.pantry[id]; else S.pantry[id]=true; save(); renderPantry(); });
+$("#pFilters").addEventListener("click", e=>{ const b=e.target.closest("[data-pf]"); if(!b) return; pFilter=b.dataset.pf; renderPantry(); });
+$("#pq").addEventListener("input", e=>{ pQuery=e.target.value.trim().toLowerCase(); renderPantry(); });
+$("#pnClear").addEventListener("click", ()=>{ if(!confirm("Kiüríted a spájzat (minden pipa törlődik)?")) return; S.pantry={}; save(); renderPantry(); });
+$("#usePantry").addEventListener("change", e=>{ planSettings().usePantry = e.target.checked; save(); });
+
 /* ---------- Navigáció ---------- */
 let view = "foods";
 $("#tabs").addEventListener("click", e=>{
   const b = e.target.closest("button"); if(!b) return; view = b.dataset.v;
   document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on", x===b));
-  for(const v of ["foods","plan","allergens","info","profile"]) $("#v-"+v).classList.toggle("hidden", v!==view);
+  for(const v of ["foods","plan","pantry","allergens","info","profile"]) $("#v-"+v).classList.toggle("hidden", v!==view);
   if(view==="profile") renderProfile();
   if(view==="plan") renderPlan();
+  if(view==="pantry") renderPantry();
   document.querySelector("main").classList.toggle("wide", view==="plan"); $("#days").classList.toggle("wide", view==="plan");
   scrollTo(0,0);
 });
 
 function renderFoodsView(){ renderSummary(); renderFoods(); }
 function refreshLists(){ renderFoodsView(); renderAllergens(); if(view==="plan") renderPlan(); }
-function renderAll(){ renderHeader(); renderFilters(); renderFoodsView(); renderAllergens(); renderInfo(); renderProfile(); renderPlan(); }
+function renderAll(){ renderHeader(); renderFilters(); renderFoodsView(); renderAllergens(); renderInfo(); renderProfile(); renderPlan(); renderPantry(); }
 
 // napváltáskor (pl. éjfél után nyitva hagyva) frissítés
 document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible" && S.profile) renderAll(); });
